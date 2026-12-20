@@ -46,7 +46,7 @@ def resources(directory):
         Company.model_validate(row)
     store = VectorStore(rows, directory)
     campaign = Campaign(rows)
-    version = "public-v2" + store.version + hashlib.sha256((DATA / "fit.csv").read_bytes()).hexdigest()
+    version = "public-v3" + store.version + hashlib.sha256((DATA / "fit.csv").read_bytes()).hexdigest()
     return store, campaign, SessionMemory(directory, version + str(bool(os.getenv("GROQ_API_KEY"))))
 
 
@@ -120,6 +120,8 @@ class Runner:
                     state.reset_for_retry()
 
         approved = accounts if state.critic_status == "PASS" else []
+        for account, source in zip(approved, rows):
+            account["match_reasons"] = store.match_reasons(query, source)
         strategy = outreach(approved)
         done("gtm_strategy", "Prepared cited outreach", strategy)
         result = dict(plan=plan, results=approved, signals=[], gtm_strategy=strategy,

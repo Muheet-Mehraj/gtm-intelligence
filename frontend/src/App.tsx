@@ -40,14 +40,14 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
-.hero-title { font-size: 42px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; margin-bottom: 10px; }
+.hero-title { font-size: clamp(24px, 3.6vw, 40px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.12; max-width: 800px; margin: 0 auto 22px; text-wrap: balance; }
 .hero-title span:first-child { color: var(--text); }
 .hero-title span:last-child  { color: var(--accent); }
-.hero-sub { font-family: var(--mono); font-size: 11px; color: var(--text3); letter-spacing: 0.06em; margin-bottom: 24px; }
-.hero-sub .arr { color: var(--accent); margin: 0 4px; }
+#cold-start { max-width: 780px; margin: 7px auto 16px; text-align: right; color: var(--text2); font-size: 12px; }
 
-.search-wrap { display: flex; gap: 10px; max-width: 780px; margin: 0 auto 14px; }
+.search-wrap { display: flex; gap: 10px; max-width: 780px; margin: 0 auto; }
 .search-input {
+  min-width: 0;
   flex: 1; background: var(--bg2); border: 1px solid var(--border2); border-radius: var(--radius);
   padding: 12px 16px; color: var(--text); font-family: var(--mono); font-size: 13px; outline: none;
   transition: border-color 0.15s, box-shadow 0.15s;
@@ -174,7 +174,7 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
 .res-meta { font-family: var(--mono); font-size: 10px; color: var(--text3); }
 .res-meta span { color: var(--accent); }
 
-.sort-bar {
+.sort-bar { flex-wrap: wrap;
   display: flex; align-items: center; gap: 8px;
   padding: 8px 20px; border-bottom: 1px solid var(--border); background: var(--bg); flex-shrink: 0;
 }
@@ -202,12 +202,9 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
 .co-card.sel { border-color: rgba(0,229,176,0.35); background: var(--bg2); }
 .co-card.sel::before { opacity: 1; }
 
-.card-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 12px; }
+.card-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; justify-content: space-between; margin-bottom: 12px; }
 .co-name { font-size: 16px; font-weight: 700; color: var(--text); letter-spacing: -0.02em; }
-.icp-badge { font-family: var(--mono); font-size: 10px; font-weight: 600; padding: 4px 10px; border-radius: 5px; white-space: nowrap; }
-.icp-high { background: rgba(0,229,176,0.12); color: var(--accent); border: 1px solid rgba(0,229,176,0.25); }
-.icp-mid  { background: rgba(240,168,48,0.1);  color: var(--gold);   border: 1px solid rgba(240,168,48,0.22); }
-.icp-low  { background: rgba(255,80,96,0.08);  color: var(--danger); border: 1px solid rgba(255,80,96,0.18); }
+.fit-badge { font-size: 12px; padding: 4px 9px; border-radius: 5px; background: rgba(0,229,176,0.08); color: var(--accent); }
 
 .card-meta { display: flex; flex-wrap: wrap; gap: 0; margin-bottom: 10px; }
 .mpill { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text2); padding-right: 12px; margin-right: 12px; border-right: 1px solid var(--border); }
@@ -219,7 +216,7 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
 
 .insight { font-size: 12px; color: var(--text2); line-height: 1.6; display: flex; gap: 7px; align-items: flex-start; font-style: italic; margin-bottom: 6px; }
 .ia { color: var(--accent); flex-shrink: 0; font-style: normal; }
-.why { font-size: 10px; color: var(--text3); font-family: var(--mono); line-height: 1.5; margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border); }
+.why { font-size: 12px; color: var(--text2); font-family: var(--mono); line-height: 1.5; margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border); }
 
 .detail-panel { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
 .dsec { background: var(--bg1); border: 1px solid var(--border); border-radius: var(--radius2); overflow: hidden; }
@@ -254,6 +251,16 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
 
 .fetching { color: var(--text3); font-family: var(--mono); font-size: 11px; padding: 24px 0; display: flex; align-items: center; gap: 8px; }
 .fetching::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); animation: pulse 1.2s ease-in-out infinite; flex-shrink: 0; }
+
+@media (max-width: 760px) {
+  .hero { padding: 18px 14px 12px; }
+  .hero-title { margin-bottom: 14px; }
+  .body { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { display: none; }
+  .results-hdr, .sort-bar { padding: 10px; flex-wrap: wrap; }
+  .companies-list { padding: 10px; }
+  .app { height: 100dvh; }
+}
 `;
 
 /* TYPES */
@@ -271,7 +278,7 @@ type Company = {
   citations: Record<string, {ticker: string; field: string; quote: string}>;
   shap_logit: Record<string, number>;
   icp_score: number; confidence: number;
-  signals: string[]; insight: string; why_this_result?: string;
+  signals: string[]; match_reasons: string[];
 };
 
 type GTMResult = {
@@ -301,18 +308,13 @@ const SUGGESTIONS = [
 
 const WS_URL = `${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}/ws/run`;
 
-function icpClass(s: number) { return s >= 0.7 ? "icp-high" : s >= 0.4 ? "icp-mid" : "icp-low"; }
-function icpLabel(s: number) {
-  return `${s >= 0.7 ? "High ICP" : s >= 0.4 ? "Mid ICP" : "Low ICP"} · ${s.toFixed(2)}`;
-}
-
 /* COMPANY CARD */
 function CompanyCard({ c, selected, onClick }: { c: Company; selected: boolean; onClick: () => void }) {
   return (
     <div className={`co-card ${selected ? "sel" : ""}`} onClick={onClick}>
       <div className="card-top">
         <div className="co-name">{c.company}</div>
-        <div className={`icp-badge ${icpClass(c.icp_score)}`}>{icpLabel(c.icp_score)}</div>
+        <div className="fit-badge">Campaign fit (demo rubric) · {c.icp_score.toFixed(2)}</div>
       </div>
       <div className="card-meta">
         {[["Industry", c.industry], ["HQ", c.headquarters],
@@ -332,15 +334,7 @@ function CompanyCard({ c, selected, onClick }: { c: Company; selected: boolean; 
           ))}
         </div>
       )}
-      <div style={{ marginTop: "6px" }}>
-        <div className="insight">
-          <span className="ia">↳</span>
-          <span>{c.insight}</span>
-        </div>
-        {c.why_this_result && (
-          <div className="why">Why: {c.why_this_result}</div>
-        )}
-      </div>
+      <div className="why">{c.match_reasons.join(" · ")}</div>
     </div>
   );
 }
@@ -371,7 +365,7 @@ function DetailPanel({ company, result }: { company: Company | null; result: GTM
             <a style={{color:"inherit"}} href="https://github.com/Muheet-Mehraj/gtm-intelligence/blob/main/backend/data/companies.csv">Public snapshot</a>
           </div>}
           {tab === "fit" && <div className="email-body">
-            Software and payment services campaign fit. Top SHAP contributions in log odds, including absent terms.
+            Campaign fit (demo rubric) for software and payment services. Top SHAP contributions in log odds, including absent terms.
             {Object.entries(company.shap_logit ?? {}).sort((a,b) => Math.abs(b[1])-Math.abs(a[1])).slice(0,6)
               .map(([term,value]) => <p key={term}>{term} · {value.toFixed(3)}</p>)}
           </div>}
@@ -416,7 +410,7 @@ export default function App() {
   const [running, setRunning]   = useState(false);
   const [view, setView]         = useState<"companies" | "detail">("companies");
   const [selected, setSelected] = useState<Company | null>(null);
-  const [sort, setSort]         = useState<"icp" | "name" | "relevance">("relevance");
+  const [sort, setSort]         = useState<"fit" | "name" | "relevance">("relevance");
   const wsRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
@@ -482,7 +476,7 @@ export default function App() {
 
   const sorted = result?.results
     ? [...result.results].sort((a, b) =>
-        sort === "icp"       ? b.icp_score - a.icp_score :
+        sort === "fit"       ? b.icp_score - a.icp_score :
         sort === "name" ? a.company.localeCompare(b.company) :
         0
       )
@@ -494,15 +488,7 @@ export default function App() {
     <div className="app">
       {/* HERO */}
       <div className="hero">
-        <div className="hero-title"><span>GTM </span><span>Intelligence</span></div>
-        <div className="hero-sub">
-          Multi-agent outbound intelligence engine
-          <span className="arr">→</span>Plan
-          <span className="arr">→</span>Retrieve
-          <span className="arr">→</span>Enrich
-          <span className="arr">→</span>Validate
-          <span className="arr">→</span>Target
-        </div>
+        <h1 className="hero-title"><span>Public-company directory search </span><span>with cited outreach questions</span></h1>
         <div className="search-wrap">
           <input
             className="search-input"
@@ -511,10 +497,11 @@ export default function App() {
             onKeyDown={e => e.key === "Enter" && runQuery()}
             placeholder="Search public companies by name, sector or headquarters"
           />
-          <button className="run-btn" onClick={runQuery} disabled={running || !query.trim()}>
+          <button className="run-btn" aria-describedby="cold-start" onClick={runQuery} disabled={running || !query.trim()}>
             {running ? "Running…" : "Run →"}
           </button>
         </div>
+        <p id="cold-start">Cold start may take 30–50 s.</p>
         <div className="suggestions">
           {SUGGESTIONS.map(s => (
             <button key={s} className="sug-chip" onClick={() => setQuery(s)}>{s}</button>
@@ -607,7 +594,7 @@ export default function App() {
           {!result && !running && (
             <div className="empty-state">
               <div className="empty-icon">◈</div>
-              <h2>Multi-agent outbound engine</h2>
+              <h2>Search the directory</h2>
               <p>Search the public company snapshot. Fit scores reflect a software and payments campaign.</p>
             </div>
           )}
@@ -637,26 +624,20 @@ export default function App() {
                 <>
                   <div className="sort-bar">
                     <span className="sort-lbl">SORT BY</span>
-                    {(["relevance", "icp", "name"] as const).map(s => (
+                    {(["relevance", "fit", "name"] as const).map(s => (
                       <button key={s} className={`sort-btn ${sort === s ? "active" : ""}`} onClick={() => setSort(s)}>
-                        {s === "icp" ? "ICP Score" : s === "name" ? "Name" : "Relevance"}
+                        {s === "fit" ? "Campaign fit (demo rubric)" : s === "name" ? "Name" : "Relevance"}
                       </button>
                     ))}
                   </div>
                   <div className="companies-list">
-                    {sorted.map((c, i) => (
-                      <div key={i}>
-                        <CompanyCard
-                          c={c}
-                          selected={selected?.company === c.company}
-                          onClick={() => { setSelected(c); setView("detail"); }}
-                        />
-                        <div style={{ marginTop: "-4px", marginBottom: "10px", paddingLeft: "12px" }}>
-                          <span style={{ color: "var(--text3)", fontSize: "12px", fontStyle: "italic" }}>
-                            ↳ {c.insight?.slice(0, 90)}{(c.insight?.length ?? 0) > 90 ? "..." : ""}
-                          </span>
-                        </div>
-                      </div>
+                    {sorted.map(c => (
+                      <CompanyCard
+                        key={c.ticker}
+                        c={c}
+                        selected={selected?.ticker === c.ticker}
+                        onClick={() => { setSelected(c); setView("detail"); }}
+                      />
                     ))}
                     {running && sorted.length === 0 && (
                       <div className="fetching">Fetching results…</div>
