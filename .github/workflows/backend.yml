@@ -25,3 +25,9 @@ jobs:
           echo '```json' >> "$GITHUB_STEP_SUMMARY"
           cat metrics.json | tee -a "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build React client
+        working-directory: frontend
+        run: npm ci && npm run build
