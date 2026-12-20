@@ -25,6 +25,8 @@ def companies(path=SOURCE):
 class VectorStore:
     def __init__(self, rows, directory):
         self.rows = rows
+        with SOURCE.open(encoding="utf-8", newline="") as stream:
+            self.issuers = {r["Symbol"]: r["CIK"] for r in csv.DictReader(stream)}
         docs = [" ".join(row.values()) for row in rows]
         self.version = hashlib.sha256(("lsa-v1" + repr(docs)).encode()).hexdigest()
         root = Path(directory) / self.version
@@ -67,4 +69,28 @@ class VectorStore:
             if method == "hybrid":
                 scores = 0.7 * lexical + 0.3 * scores
                 scores[lexical == 0] = 0
-        return [self.rows[i] for i in np.argsort(-scores, kind="stable")[:k] if scores[i] > 0]
+        # Rank share classes first, then keep one listing per SEC issuer.
+        seen, results = set(), []
+        for i in np.argsort(-scores, kind="stable"):
+            if scores[i] <= 0 or len(results) >= k:
+                break
+            row = self.rows[i]
+            issuer = self.issuers.get(row["ticker"]) or row["ticker"]
+            if issuer not in seen:
+                seen.add(issuer)
+                results.append(row)
+        return results
+
+    def match_reasons(self, query, row):
+        """Use the same tokenizer and stop words as lexical retrieval."""
+        analyze = self.encoder.build_analyzer()
+        terms = set(analyze(query))
+        fields = (("company", "Name"), ("ticker", "Ticker"), ("industry", "Sector"),
+                  ("segment", "Sub-industry"), ("headquarters", "Headquarters"),
+                  ("exchange", "Exchange"))
+        reasons = []
+        for field, label in fields:
+            overlap = terms.intersection(analyze(row[field]))
+            if overlap:
+                reasons.append(f"{label} match · {', '.join(sorted(overlap))}")
+        return reasons

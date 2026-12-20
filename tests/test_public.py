@@ -71,3 +71,15 @@ def test_private_data_not_loaded(tmp_path, monkeypatch):
     monkeypatch.setenv("GTM_DATA_DIR", str(tmp_path))
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     assert Runner().run("Apple hardware")["results"]
+
+
+def test_issuer_deduplication_and_reasons(tmp_path):
+    store = VectorStore(companies(), tmp_path)
+    rows = store.search("Alphabet")
+    assert len([r for r in rows if r["ticker"] in {"GOOG", "GOOGL"}]) == 1
+    row = next(r for r in store.rows if r["ticker"] == "MSFT")
+    assert store.match_reasons("Microsoft in Washington", row) == [
+        "Name match · microsoft", "Headquarters match · washington"]
+    assert store.match_reasons("Information Technology", row) == [
+        "Sector match · information, technology"]
+    assert store.match_reasons("unrelated", row) == []
