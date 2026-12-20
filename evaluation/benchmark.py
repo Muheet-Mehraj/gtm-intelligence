@@ -103,6 +103,10 @@ def public(directory):
         rankings = [[r["ticker"] for r in store.search(c["query"], 5, method)] for c in cases]
         hits[method] = {f"recall@{k}": sum(c["ticker"] in ranking[:k]
                         for c, ranking in zip(cases, rankings)) / len(cases) for k in (1, 5)}
+        hits[method]["returned"] = sum(map(len, rankings))
+        hits[method]["precision_returned"] = sum(
+            c["ticker"] in ranking for c, ranking in zip(cases, rankings)
+        ) / max(1, hits[method]["returned"])
         hits[method]["precision@5"] = hits[method]["recall@5"] / 5
 
     # Rerun the pre-upgrade keyword scoring logic on the identical corpus.

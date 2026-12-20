@@ -12,7 +12,7 @@ def test_persistence(tmp_path, monkeypatch):
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     monkeypatch.setenv("GTM_DATA_DIR", str(tmp_path))
     result = Runner().run("Microsoft software")
-    assert result["results"][0]["ticker"] == "MSFT"
+    assert [r["ticker"] for r in result["results"]] == ["MSFT"]
     assert result["critic_status"] == "PASS" and not result["cache_hit"]
     assert result["tokens"] == 0
     resources.cache_clear()
@@ -83,3 +83,13 @@ def test_issuer_deduplication_and_reasons(tmp_path):
     assert store.match_reasons("Information Technology", row) == [
         "Sector match · information, technology"]
     assert store.match_reasons("unrelated", row) == []
+
+
+def test_relevance_threshold(tmp_path):
+    store = VectorStore(companies(), tmp_path)
+    for method in ("keyword", "hybrid"):
+        for query, ticker in [("Microsoft software", "MSFT"), ("$msft", "MSFT"),
+                              ("V", "V"), ("GOOG", "GOOG"), ("Apple Inc.", "AAPL")]:
+            assert [r["ticker"] for r in store.search(query, method=method)] == [ticker]
+        assert not store.search("nonexistent xyzzy software", method=method)
+        assert len(store.search("semiconductors", method=method)) > 1

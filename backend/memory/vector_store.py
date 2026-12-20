@@ -2,6 +2,7 @@
 import csv
 import hashlib
 import os
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -22,6 +23,15 @@ def companies(path=SOURCE):
                      exchange=r["Exchange"]) for r in csv.DictReader(stream)]
 
 
+def words(text):
+    return tuple(re.findall(r"[a-z0-9]+", text.casefold()))
+
+
+def company_name(text):
+    name = re.sub(r"\s*\(Class [A-Z]\)$", "", text)
+    return words(re.sub(r"(?i)\s+(inc|corporation|corp|ltd|plc)\.?$", "", name))
+
+
 class VectorStore:
     def __init__(self, rows, directory):
         self.rows = rows
@@ -33,6 +43,9 @@ class VectorStore:
         root.mkdir(parents=True, exist_ok=True)
         self.encoder = TfidfVectorizer(stop_words="english", sublinear_tf=True)
         self.matrix = self.encoder.fit_transform(docs)
+        self.names = [company_name(row["company"]) for row in rows]
+        self.analyze = self.encoder.build_analyzer()
+        self.terms = [set(self.analyze(doc)) for doc in docs]
         index = root / "accounts.faiss"
         weights = root / "components.npy"
         if index.exists() and weights.exists():
@@ -56,6 +69,17 @@ class VectorStore:
         return np.ascontiguousarray(normalize(matrix @ self.components.T), dtype="float32")
 
     def search(self, query, k=5, method="hybrid"):
+        if not query.strip() or k <= 0:
+            return []
+        tokens = words(query)
+        if method != "semantic":
+            ticker = query.strip().lstrip("$").upper()
+            exact = [r for r in self.rows if r["ticker"] == ticker]
+            if exact:
+                return exact[:k]
+            for row, name in zip(self.rows, self.names):
+                if tokens == name or tokens == words(row["company"]):
+                    return [row]
         x = self.encoder.transform([query])
         if not x.nnz:
             return []
@@ -69,6 +93,26 @@ class VectorStore:
             if method == "hybrid":
                 scores = 0.7 * lexical + 0.3 * scores
                 scores[lexical == 0] = 0
+        if method != "semantic":
+            # Exact identities inside longer queries outrank generic sector terms.
+            phrase = " " + " ".join(tokens) + " "
+            identities = []
+            requested = set(self.analyze(query)) - {"find", "companies", "company", "show", "search"}
+            for i, (row, name) in enumerate(zip(self.rows, self.names)):
+                symbol = row["ticker"].lower()
+                if (len(symbol) >= 3 and symbol in requested) or (
+                        name and len(" ".join(name)) >= 2 and
+                        " " + " ".join(name) + " " in phrase):
+                    identities.append(i)
+            if identities:
+                mask = np.ones(len(self.rows), dtype=bool)
+                mask[identities] = False
+                scores[mask] = 0
+            else:
+                for i, terms in enumerate(self.terms):
+                    if (not requested or len(terms & requested) * 3 < len(requested) * 2
+                            or lexical[i] < 0.12):
+                        scores[i] = 0
         # Rank share classes first, then keep one listing per SEC issuer.
         seen, results = set(), []
         for i in np.argsort(-scores, kind="stable"):
@@ -83,7 +127,9 @@ class VectorStore:
 
     def match_reasons(self, query, row):
         """Use the same tokenizer and stop words as lexical retrieval."""
-        analyze = self.encoder.build_analyzer()
+        if query.strip().lstrip("$").upper() == row["ticker"]:
+            return [f"Ticker match · {row['ticker']}"]
+        analyze = self.analyze
         terms = set(analyze(query))
         fields = (("company", "Name"), ("ticker", "Ticker"), ("industry", "Sector"),
                   ("segment", "Sub-industry"), ("headquarters", "Headquarters"),

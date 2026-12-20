@@ -26,6 +26,7 @@ def smoke(url):
         assert "Name match" in card.locator(".why").inner_text()
         assert page.locator(".co-card").count() == page.locator(".why").count()
         assert page.locator(".co-name").filter(has_text="Microsoft").count() == 1
+        assert page.locator(".co-card").count() == 1
         card.click()
         page.get_by_role("button", name="EVIDENCE", exact=True).click()
         page.locator(".detail-panel").get_by_text("MSFT", exact=False).first.wait_for()
