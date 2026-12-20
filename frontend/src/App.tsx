@@ -186,9 +186,10 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
 .sort-btn:hover { border-color: var(--border2); color: var(--text); }
 .sort-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(0,229,176,0.07); }
 
-.companies-list { flex: 1; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
+.companies-list { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
 
 .co-card {
+  flex: 0 0 auto; overflow-wrap: anywhere;
   background: var(--bg1); border: 1px solid var(--border); border-radius: var(--radius2);
   padding: 18px 18px; cursor: pointer; transition: border-color 0.15s, background 0.15s;
   position: relative; overflow: hidden;
@@ -206,10 +207,10 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
 .co-name { font-size: 16px; font-weight: 700; color: var(--text); letter-spacing: -0.02em; }
 .fit-badge { font-size: 12px; padding: 4px 9px; border-radius: 5px; background: rgba(0,229,176,0.08); color: var(--accent); }
 
-.card-meta { display: flex; flex-wrap: wrap; gap: 0; margin-bottom: 10px; }
-.mpill { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text2); padding-right: 12px; margin-right: 12px; border-right: 1px solid var(--border); }
+.card-meta { display: flex; flex-wrap: wrap; row-gap: 8px; margin-bottom: 10px; }
+.mpill { display: flex; max-width: 100%; align-items: baseline; gap: 5px; font-size: 12px; line-height: 1.5; color: var(--text); padding-right: 12px; margin-right: 12px; border-right: 1px solid var(--border); }
 .mpill:last-child { border-right: none; margin-right: 0; }
-.mkey { color: var(--text3); font-family: var(--mono); font-size: 9px; letter-spacing: 0.07em; text-transform: uppercase; }
+.mkey { flex: none; color: #99a7be; font-family: var(--mono); font-size: 10px; letter-spacing: 0.07em; text-transform: uppercase; }
 
 .signals { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 12px; }
 .sig { font-size: 10px; padding: 2px 8px; border-radius: 4px; font-family: var(--mono); background: rgba(10,180,232,0.08); color: var(--accent2); border: 1px solid rgba(10,180,232,0.18); }
@@ -318,7 +319,7 @@ function CompanyCard({ c, selected, onClick }: { c: Company; selected: boolean; 
         <div className="fit-badge">Campaign fit (demo rubric) · {c.icp_score.toFixed(2)}</div>
       </div>
       <div className="card-meta">
-        {[["Industry", c.industry], ["HQ", c.headquarters],
+        {[["Industry", c.industry], ["HQ", c.headquarters === "none" ? "None listed" : c.headquarters],
           ["Segment", c.segment], ["Ticker", c.ticker],
           ["Confidence", `${Math.round((c.confidence ?? 0) * 100)}%`]
         ].map(([k, v]) => (

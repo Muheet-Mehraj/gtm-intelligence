@@ -40,6 +40,27 @@ def smoke(url):
         alphabet.first.wait_for(timeout=90000)
         assert alphabet.count() == 1
         assert page.locator("#cold-start").is_visible()
+        field.fill("Payment processing")
+        page.locator(".run-btn").click()
+        cards = page.locator(".co-card")
+        cards.nth(4).wait_for(state="attached", timeout=90000)
+        for width, height in [(1514, 720), (390, 844)]:
+            page.set_viewport_size({"width": width, "height": height})
+            assert cards.count() == 5
+            for item in cards.all():
+                assert item.locator(".mpill").count() == 5
+                assert item.locator(".why").inner_text().strip()
+                assert item.evaluate("""card =>
+                    card.scrollHeight <= card.clientHeight + 1 &&
+                    card.scrollWidth <= card.clientWidth + 1
+                """), f"Clipped card at {width}px"
+            last = cards.last.locator(".why")
+            last.scroll_into_view_if_needed()
+            assert last.evaluate("""reason => {
+                const list = reason.closest('.companies-list').getBoundingClientRect();
+                const box = reason.getBoundingClientRect();
+                return box.top >= list.top && box.bottom <= list.bottom + 1;
+            }""")
         assert not errors, errors
         print("Evidence, SHAP and mobile search visible. No page errors.", flush=True)
         browser.close()
