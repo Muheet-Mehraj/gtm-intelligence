@@ -1,5 +1,5 @@
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
+from backend.orchestrator.runner import Query as QueryRequest
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
@@ -12,8 +12,7 @@ limiter = Limiter(key_func=get_remote_address)
 runner = Runner()
 
 
-class QueryRequest(BaseModel):
-    query: str
+
 
 
 @router.post("/run")
@@ -24,4 +23,4 @@ def run_pipeline(request: Request, body: QueryRequest):
         return result
 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Could not complete query")

@@ -258,7 +258,7 @@ class PlannerAgent:
             }
 
             # Store metrics
-            state_metrics = {
+            plan["usage"] = {
                 "source":    "groq/llama-3.3-70b-versatile",
                 "latency_s": latency,
                 "tokens_in": usage.prompt_tokens,
