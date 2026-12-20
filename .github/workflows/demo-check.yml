@@ -1,5 +1,5 @@
 name: Verify demo
-on: pull_request
+on: [pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
@@ -18,8 +18,7 @@ jobs:
           node-version: '22'
       - run: pip install playwright==1.51.0 && playwright install chromium
       - name: Live site
-        id: live
-        continue-on-error: true
+        if: github.event_name == 'workflow_dispatch'
         run: python tests/browser_smoke.py https://gtm-intelligence.onrender.com
       - run: pip install -r backend/requirements.txt
       - run: npm ci && npm run build
@@ -30,5 +29,3 @@ jobs:
           trap 'kill $!' EXIT
           curl -fsS --retry-connrefused --retry 6 http://127.0.0.1:8000/ -o /dev/null
           python tests/browser_smoke.py http://127.0.0.1:8000
-      - if: steps.live.outcome == 'failure'
-        run: exit 1

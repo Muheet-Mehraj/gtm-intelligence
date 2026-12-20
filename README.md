@@ -12,7 +12,7 @@ The WebSocket endpoint is `wss://gtm-intelligence.onrender.com/ws/run`. Allow 30
 
 The current HTTP and WebSocket routes share one runner. Planning and public-company search run concurrently. Each candidate receives a campaign-fit explanation and source citations. The critic reviews verified outputs before the client displays outreach suggestions.
 
-The diagram below documents the [original demo](https://github.com/Muheet-Mehraj/gtm-intelligence/tree/06c52375a7c74efc88ef036be030eb203a1f16df). Its mock data and Gmail/Drive paths are historical. The current demo uses the same public snapshot as the benchmark corpus.
+The diagram below documents the [original demo at v1-demo](https://github.com/Muheet-Mehraj/gtm-intelligence/tree/v1-demo). To recover that version in a separate directory, run `git fetch --tags` followed by `git worktree add --detach ../gtm-v1 v1-demo`. Its mock data and Gmail/Drive paths are historical. The current demo uses the same public snapshot as the benchmark corpus.
 
 ![Original GTM Intelligence architecture](./docs/architecture.png)
 
