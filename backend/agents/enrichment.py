@@ -25,6 +25,7 @@ Return ONLY a JSON object with this exact schema:
   "why_this_result": "<one to two sentences>"
 }
 
+Never infer growth, hiring, or purchasing plans from headcount alone.
 Be specific — reference actual signals, funding stage, headcount, or tech stack where relevant.
 No preamble, no markdown fences."""
 
@@ -200,13 +201,14 @@ class EnrichmentAgent:
         funding   = record.get("funding")
         tech      = record.get("tech_stack", [])
 
-        signals = list(record.get("signals", []))
+        signals = [s for s in record.get("signals", []) if s not in
+                   {"mid_market_growth", "mid_market_size", "enterprise_scale", "early_stage_team"}]
 
-        if employees:
+        if type(employees) is int and employees > 0:
             if employees > 1000 and "enterprise_scale" not in signals:
                 signals.append("enterprise_scale")
-            elif 200 < employees <= 1000 and "mid_market_growth" not in signals:
-                signals.append("mid_market_growth")
+            elif 200 < employees <= 1000 and "mid_market_size" not in signals:
+                signals.append("mid_market_size")
             elif employees <= 200 and "early_stage_team" not in signals:
                 signals.append("early_stage_team")
 
@@ -264,8 +266,8 @@ class EnrichmentAgent:
                 f"scaling team post-{funding} with strong outbound potential"
                 + (f" — infra on {infra[0]}" if infra else "")
             )
-        if "growth_funding" in signals and "mid_market_growth" in signals:
-            return "scaling team with strong outbound potential"
+        if "growth_funding" in signals and "mid_market_size" in signals:
+            return "mid-market company with reported funding"
         if "enterprise_scale" in signals and "churn_risk" in signals:
             return "enterprise at vendor consolidation stage — displacement opportunity"
         if "early_funding" in signals:
@@ -292,13 +294,13 @@ class EnrichmentAgent:
         tech      = record.get("tech_stack", [])
 
         if "growth_funding" in signals and funding:
-            reasons.append(f"{funding} indicates active growth phase")
+            reasons.append(f"reported funding stage: {funding}")
         if "hiring_aggressively" in signals and employees:
-            reasons.append(f"{employees} headcount growing — SDR expansion likely")
-        if "mid_market_growth" in signals:
-            reasons.append("mid-market scale suggests outbound investment")
+            reasons.append(f"hiring signal reported, {employees} employees")
+        if "mid_market_size" in signals:
+            reasons.append("mid-market company")
         if "enterprise_scale" in signals:
-            reasons.append("enterprise size implies high deal volume")
+            reasons.append("enterprise-sized company")
         if "churn_risk" in signals:
             crm = [t for t in tech if t in ("Salesforce", "HubSpot", "Oracle")]
             reasons.append(
@@ -306,7 +308,7 @@ class EnrichmentAgent:
                 else "vendor consolidation signals detected"
             )
         if "early_stage_team" in signals:
-            reasons.append("early-stage team likely evaluating GTM tools post-raise")
+            reasons.append("small team")
         if record.get("apollo_intent_score", 0) > 0.6:
             reasons.append(f"high Apollo intent score ({record['apollo_intent_score']:.2f})")
 

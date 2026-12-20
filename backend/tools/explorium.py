@@ -21,7 +21,7 @@ GROWTH_TRAJECTORY = {
 }
 
 CHURN_RISK_SIGNALS = {"churn_risk", "late_stage", "enterprise_scale"}
-BUYING_SIGNALS     = {"growth_funding", "hiring_aggressively", "mid_market_growth"}
+BUYING_SIGNALS     = {"growth_funding", "hiring_aggressively"}
 
 
 class ExploriumClient:
@@ -77,7 +77,7 @@ class ExploriumClient:
     def _fit_score(self, item: dict) -> float:
         score = 0.2
         signals = item.get("signals", [])
-        employees = item.get("employees", 0)
+        employees = item.get("employees") or 0
         if "growth_funding"      in signals: score += 0.3
         if "hiring_aggressively" in signals: score += 0.2
         if employees > 100:                  score += 0.1

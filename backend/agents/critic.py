@@ -244,7 +244,7 @@ Evaluate these results and return your verdict as JSON."""
         """Original rule-based critic — used when Groq is unavailable."""
         enriched = state.enriched_results
 
-        if len(enriched) < 2 and state.retry_count == 0:
+        if not enriched:
             return self._retry(state, {
                 "error": "insufficient_results",
                 "suggestion": f"only {len(enriched)} result — expand region to global and loosen industry filter",
@@ -340,12 +340,14 @@ Evaluate these results and return your verdict as JSON."""
 
     def _detect_industry_mismatch(self, query: str, data: List[Dict], plan: Dict) -> str:
         expected = plan.get("filters", {}).get("industry", "").lower()
-        if not expected or expected in ("ai", "saas", "global"):
+        if not expected or expected == "global":
+            return ""
+        if expected in ("ai", "saas") and (len(data) > 1 or expected not in query.lower().split()):
             return ""
         matched = sum(
             1 for r in data
-            if expected in r.get("industry", "").lower()
-            or r.get("industry", "").lower() in expected
+            if (actual := (r.get("industry") or "").strip().lower())
+            and (expected in actual or actual in expected)
         )
         if matched == 0:
             return f"0/{len(data)} results match expected industry '{expected}'"
@@ -359,7 +361,7 @@ Evaluate these results and return your verdict as JSON."""
             return ""
         region_aliases = {"eu": ["eu", "europe"], "us": ["us", "usa"], "uk": ["uk"]}
         valid   = region_aliases.get(expected, [expected])
-        matched = sum(1 for r in data if r.get("region", "").lower() in valid)
+        matched = sum(1 for r in data if (r.get("region") or "").lower() in valid)
         if matched == 0:
             return f"0/{len(data)} results match expected region '{expected}'"
         return ""
