@@ -1,0 +1,146 @@
+{
+  "n": 20,
+  "top1": 19,
+  "top5": 19,
+  "empty": 1,
+  "runs": [
+    {
+      "id": "financebench_id_03029",
+      "expected": "MMM",
+      "results": [
+        "MMM"
+      ]
+    },
+    {
+      "id": "financebench_id_04735",
+      "expected": "ADBE",
+      "results": [
+        "ADBE"
+      ]
+    },
+    {
+      "id": "financebench_id_06655",
+      "expected": "AMZN",
+      "results": [
+        "AMZN"
+      ]
+    },
+    {
+      "id": "financebench_id_03882",
+      "expected": "AMCR",
+      "results": [
+        "AMCR"
+      ]
+    },
+    {
+      "id": "financebench_id_03069",
+      "expected": "AMD",
+      "results": [
+        "AMD"
+      ]
+    },
+    {
+      "id": "financebench_id_00476",
+      "expected": "AXP",
+      "results": [
+        "AXP"
+      ]
+    },
+    {
+      "id": "financebench_id_05718",
+      "expected": "AWK",
+      "results": [
+        "AWK"
+      ]
+    },
+    {
+      "id": "financebench_id_02608",
+      "expected": "BBY",
+      "results": [
+        "BBY"
+      ]
+    },
+    {
+      "id": "financebench_id_04660",
+      "expected": "XYZ",
+      "results": [
+        "XYZ"
+      ]
+    },
+    {
+      "id": "financebench_id_10285",
+      "expected": "BA",
+      "results": [
+        "BA"
+      ]
+    },
+    {
+      "id": "financebench_id_03473",
+      "expected": "KO",
+      "results": []
+    },
+    {
+      "id": "financebench_id_10130",
+      "expected": "GLW",
+      "results": [
+        "GLW"
+      ]
+    },
+    {
+      "id": "financebench_id_04209",
+      "expected": "COST",
+      "results": [
+        "COST"
+      ]
+    },
+    {
+      "id": "financebench_id_05915",
+      "expected": "CVS",
+      "results": [
+        "CVS"
+      ]
+    },
+    {
+      "id": "financebench_id_04103",
+      "expected": "GIS",
+      "results": [
+        "GIS"
+      ]
+    },
+    {
+      "id": "financebench_id_00956",
+      "expected": "JNJ",
+      "results": [
+        "JNJ"
+      ]
+    },
+    {
+      "id": "financebench_id_00299",
+      "expected": "JPM",
+      "results": [
+        "JPM"
+      ]
+    },
+    {
+      "id": "financebench_id_10499",
+      "expected": "KHC",
+      "results": [
+        "KHC"
+      ]
+    },
+    {
+      "id": "financebench_id_04412",
+      "expected": "LMT",
+      "results": [
+        "LMT"
+      ]
+    },
+    {
+      "id": "financebench_id_04171",
+      "expected": "MGM",
+      "results": [
+        "MGM"
+      ]
+    }
+  ]
+}

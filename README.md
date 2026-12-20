@@ -37,9 +37,20 @@ The [snapshot](backend/data/companies.csv) is a copy of [S&P 500 constituents](h
 
 The public API isolates Gmail and Drive by excluding private connectors altogether. It does not merge historical user results, mock Apollo or Explorium attributes, or raw external instructions. Legacy agents remain available for offline comparison. Generated text uses restricted templates. Each rationale, angle and headquarters statement must match the source ticker, field, quote and template before the critic sees it. A failed review yields no approved accounts. Fixed confidence 0.4 denotes sparse data and is not calibrated.
 
+## Private search (local CLI only)
+
+Set `GTM_PRIVATE_MCP=1` in a trusted local shell and run `python -m backend.private_search MSFT`. No HTTP or WebSocket route can enable this mode. Use separate read-only bearer tokens for dedicated HTTPS MCP servers. Keep credentials out of the repository and public deployment.
+
+| Source | Environment settings | Required search tool | Result array |
+|---|---|---|---|
+| Gmail | `GTM_GMAIL_MCP_URL`, `GTM_GMAIL_TOKEN` | `search_gmail_messages` | `messages` |
+| Drive | `GTM_DRIVE_MCP_URL`, `GTM_DRIVE_TOKEN` | `search_drive_files` | `files` |
+
+Each server must support Streamable HTTP with a string `query` argument and return the array in structured content or JSON text. Other tool schemas require an adapter. The CLI sends only an unambiguous directory company name in a search expression. It prints up to five resource IDs per provider. No message bodies or private files enter prompts, logs, or the shared response cache. Tests simulate the protocol. Live provider access has not been verified.
+
 ## Search and scoring
 
-Planning overlaps retrieval. The runner scores accounts concurrently. TF-IDF is projected into 128-dimensional latent semantic analysis embeddings and indexed by FAISS inner product after normalization. Hybrid ranking uses 70% lexical and 30% semantic similarity with lexical overlap required. A retry uses lexical retrieval. The planner's region filter restricts supported results, while free-text industry terms contribute to ranking.
+Planning overlaps retrieval. The runner scores accounts concurrently. TF-IDF is projected into 128-dimensional latent semantic analysis embeddings and indexed by FAISS inner product after normalization. Hybrid ranking uses 70% lexical and 30% semantic similarity. Exact tickers and company names take priority. An identified company in a longer query suppresses unrelated peers. Otherwise a record needs at least two thirds of the meaningful query terms and lexical cosine similarity of at least 0.12. Only the top listing per SEC issuer is retained, with no padding to five results. A retry uses lexical retrieval. The planner's region filter restricts supported results, while free-text industry terms contribute to ranking.
 
 Set `GTM_DATA_DIR` to a **private writable persistent directory** (default `.gtm`). FAISS and projection weights reload there after restart. SQLite stores up to 500 successful responses for 15 minutes using a versioned query hash. Responses may contain query text. Ephemeral hosting loses this directory on redeploy. Restrict access to trusted processes. Logs include latency, cache status and reported LLM tokens.
 
@@ -52,7 +63,7 @@ python -m pytest -q tests
 python -m evaluation.benchmark
 ```
 
-[Measured CI run](https://github.com/Muheet-Mehraj/gtm-intelligence/actions/runs/50605105925) on 40 [authored queries](evaluation/queries.json) with one labeled ticker per query. The queries were designed for a 20-company subset, so other plausible answers in the full snapshot can count as misses. This is a lookup benchmark, with no independent test of broad intent or positive buying signals.
+[Measured results](evaluation/results/directory.json) for [the relevance update](https://github.com/Muheet-Mehraj/gtm-intelligence/pull/4) on 40 [authored queries](evaluation/queries.json) with one labeled ticker per query. The queries were designed for a 20-company subset, so other plausible answers in the full snapshot can count as misses. This is a lookup benchmark, with no independent test of broad intent or positive buying signals.
 
 | Full snapshot | Precision and recall at 1 | Recall at 5 | Precision at 5 |
 |---|---:|---:|---:|
@@ -60,6 +71,16 @@ python -m evaluation.benchmark
 | TF-IDF | 90% | 97.5% | 19.5% |
 | LSA + FAISS | 55% | 97.5% | 19.5% |
 | Hybrid | 90% | 97.5% | 19.5% |
+
+The hybrid search returned 69 cards across 40 searches, down from 197 on commit `52c395f`. Both versions found 39 labeled targets. Precision among displayed cards improved from 19.8% to 56.5%. Fixed precision at five divides by 200 even when fewer cards are shown. The single-label rubric may penalize valid alternatives. Pure semantic search is an unfiltered comparison.
+
+### Independent company-identification test
+
+[FinanceBench results](evaluation/results/financebench.json) use the first question per distinct in-directory company in [source order](https://github.com/patronus-ai/financebench/tree/cc39aeb4afdf33909ee1412188bf89035950c2eb), stopping at 20. We mapped each source company to its ticker before evaluating. The unmodified questions are from Patronus AI's FinanceBench, not custom directory searches. The task is identifying the issuer, not answering financial questions. Many contain explicit names. The questions are independent, but the companies can overlap the original set.
+
+The intended ticker ranked first in **19/20** and appeared in the first five in **19/20**. One Coca-Cola question produced no results. To reproduce, download `data/financebench_open_source.jsonl` at the linked revision and run `python -m evaluation.external /path/to/financebench_open_source.jsonl`. No third-party question text is bundled.
+
+### Fallback critic and scoring
 
 The legacy 20-company test returned 100% precision at 1 but retried all 40 relevant records because funding and headcount were unavailable. The public fallback critic passed 0/40 incorrect accounts and retried 0/40 correct ones. These are paired single-record tests with simple negatives. They do not measure Groq.
 

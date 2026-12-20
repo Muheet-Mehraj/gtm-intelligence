@@ -7,7 +7,7 @@ from typing import Dict, Any, List
 
 from backend.orchestrator.state import AgentState
 
-GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.1-8b-instant")
+from backend.agents.groq_model import current_model, options
 
 logger = logging.getLogger("gtm.planner")
 
@@ -221,15 +221,16 @@ class PlannerAgent:
         """Use Groq to parse the query into a structured plan."""
         t0 = time.time()
         try:
+            model = current_model()
             response = self._groq_client.chat.completions.create(
-                model=GROQ_MODEL,
+                model=model,
                 response_format={"type": "json_object"},
                 messages=[
                     {"role": "system", "content": PLANNER_SYSTEM_PROMPT},
                     {"role": "user",   "content": f'Query: "{query}"'},
                 ],
                 temperature=0.1,
-                max_tokens=300,
+                **options(model),
             )
 
             latency  = round(time.time() - t0, 2)
@@ -259,12 +260,12 @@ class PlannerAgent:
                 "search_looseness":  parsed.get("search_looseness", "strict"),
                 "confidence":        parsed.get("confidence", 0.75),
                 "critic_feedback_applied": None,
-                "source": f"groq/{GROQ_MODEL}",
+                "source": f"groq/{model}",
             }
 
             # Store metrics
             plan["usage"] = {
-                "source":    f"groq/{GROQ_MODEL}",
+                "source":    f"groq/{model}",
                 "latency_s": latency,
                 "tokens_in": usage.prompt_tokens,
                 "tokens_out": usage.completion_tokens,

@@ -7,7 +7,7 @@ from typing import Any, Dict, List
 from backend.orchestrator.state import AgentState
 from backend.grounding import Verdict
 
-GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.1-8b-instant")
+from backend.agents.groq_model import current_model, options
 
 logger = logging.getLogger("gtm.critic")
 
@@ -152,15 +152,16 @@ Detected signals: {state.signals}
 Evaluate these results and return your verdict as JSON."""
 
         try:
+            model = current_model()
             response = self._groq_client.chat.completions.create(
-                model=GROQ_MODEL,
+                model=model,
                 response_format={"type": "json_object"},
                 messages=[
                     {"role": "system", "content": CRITIC_SYSTEM_PROMPT},
                     {"role": "user",   "content": user_message},
                 ],
                 temperature=0.1,
-                max_tokens=400,
+                **options(model),
             )
 
             latency   = round(time.time() - t0, 2)
@@ -174,7 +175,7 @@ Evaluate these results and return your verdict as JSON."""
 
             # Store metrics in state memory
             state.memory.setdefault("metrics", {})["critic"] = {
-                "source":      f"groq/{GROQ_MODEL}",
+                "source":      f"groq/{model}",
                 "latency_s":   latency,
                 "tokens_in":   usage.prompt_tokens,
                 "tokens_out":  usage.completion_tokens,
