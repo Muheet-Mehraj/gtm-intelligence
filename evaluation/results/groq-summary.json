@@ -1,0 +1,19 @@
+{
+  "queries": 40,
+  "uncached": 40,
+  "planner_runs": 39,
+  "planner_keyword_top1": 35,
+  "planner_term_and_region": 37,
+  "critic_runs": 37,
+  "critic_correct": 13,
+  "positive_batches": 36,
+  "negative_batches": 1,
+  "false_pass": 0,
+  "false_retry": 21,
+  "failed": 3,
+  "final_top1": 28,
+  "tokens": 77229,
+  "median_tokens": 2121.0,
+  "median_seconds": 16.6873,
+  "max_seconds": 63.2152
+}

@@ -11,6 +11,7 @@ def observation(candidates, verdict, verified=True):
 
 
 def test_false_accept_and_false_retry():
+    assert probe(CASE, observation(["MSFT"], "FAIL"))["critic_ok"] is False
     assert probe(CASE, observation(["TWLO"], "PASS"))["critic_ok"] is False
     assert probe(CASE, observation(["MSFT"], "RETRY"))["critic_ok"] is False
     assert probe(CASE, observation(["MSFT"], "PASS"))["planner_ok"] is True

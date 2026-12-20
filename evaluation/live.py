@@ -24,8 +24,8 @@ def probe(case, response):
                 planner_ok=(bool(terms.intersection(keywords)) and
                             filters.get("region", "").lower() in ("global", "us", "usa"))
                 if planner else None,
-                critic_ok=((first["verdict"] == "PASS") == (expected in candidates))
-                if critic.get("verified") and first["verdict"] in ("PASS", "RETRY") else None,
+                critic_ok=(first["verdict"] == ("PASS" if expected in candidates else "RETRY"))
+                if critic.get("verified") else None,
                 returned=[r["ticker"] for r in response["results"]])
 
 

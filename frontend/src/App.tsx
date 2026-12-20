@@ -274,7 +274,7 @@ type AgentStep = {
 
 type Company = {
   company: string; industry: string; ticker: string; headquarters: string; segment: string; exchange: string;
-  recommended_angle: string;
+  recommended_angle?: string;
   citations: Record<string, {ticker: string; field: string; quote: string}>;
   shap_logit: Record<string, number>;
   icp_score: number; confidence: number;
@@ -284,6 +284,7 @@ type Company = {
 type GTMResult = {
   plan: Record<string, unknown>;
   results: Company[];
+  directory_only?: boolean;
   signals: string[];
   confidence: number;
   reasoning_trace: string[];
@@ -514,8 +515,12 @@ export default function App() {
         <div className="retry-banner">
           <div className="retry-banner-dot" />
           <span className="retry-banner-count">{retryCount} retry{retryCount > 1 ? " attempts" : ""}</span>
-          — critic rejected initial results and re-planned to improve quality
+          {result.directory_only ? "Verified directory match. Outreach withheld." : "Search repeated after review."}
         </div>
+      )}
+
+      {result?.directory_only && !retryCount && (
+        <div className="retry-banner">Verified directory match. Outreach withheld.</div>
       )}
 
       {/* BODY */}
@@ -639,6 +644,9 @@ export default function App() {
                         onClick={() => { setSelected(c); setView("detail"); }}
                       />
                     ))}
+                    {result && !running && sorted.length === 0 && (
+                      <div className="fetching">No verified matches. Try a company name or ticker.</div>
+                    )}
                     {running && sorted.length === 0 && (
                       <div className="fetching">Fetching results…</div>
                     )}
