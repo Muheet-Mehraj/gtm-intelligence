@@ -327,4 +327,32 @@ Every pipeline run produces a complete audit trail:
 * `retry_count` — number of critic-triggered replanning cycles
 * `confidence` — final pipeline confidence score (0.0–1.0)
 
+## Offline evaluation
 
+From the repository root with Python 3.11:
+
+```sh
+python -m pip install -r backend/requirements.txt pytest==8.3.5
+python -m pytest -q tests
+python -m evaluation.benchmark
+```
+
+The [frozen fixture](evaluation/companies.csv) contains 20 selected rows from
+[datasets/s-and-p-500-companies](https://github.com/datasets/s-and-p-500-companies/blob/main/data/constituents.csv)
+(source CSV blob `a0c50c9cf956e999dd69ac810e25e435ccdfa9e9`). Headquarters and industries describe that snapshot.
+The [40 authored queries](evaluation/queries.json) each identify one ticker in this subset.
+No employee counts, funding, or buying signals are supplied. An empty expected signal
+list means no evidence in this source, not that the company has no buying intent.
+
+The benchmark runs the retrieval agent's keyword ranking with supplied query terms,
+without the planner, random noise, MCP, or live APIs. Precision@1 equals recall@1
+because each query has one target. The fallback critic sees the correct record
+and the first different ticker separately. Relevance labels judge identity only.
+The critic also requires funding, headcount and signals, so it can reject every
+relevant record in this sparse fixture. These cases do not measure Groq performance.
+
+The **Backend checks** job writes measured rates and misses to its job summary.
+No verified Python run was available when this fixture was added.
+This small lookup test does not assess semantic generalization, positive signal
+recall or unsupported claims in generated prose. Production retrieval still uses
+the demo dataset and optional MCP results.
