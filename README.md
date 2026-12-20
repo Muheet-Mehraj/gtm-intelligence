@@ -31,6 +31,8 @@ Both POST `/run` and WebSocket `/ws/run` accept `{"query":"Microsoft software"}`
 
 ## Data and evidence
 
+Dataset license — [datasets/s-and-p-500-companies](https://github.com/datasets/s-and-p-500-companies/blob/main/datapackage.json) credits [Wikipedia contributors](https://en.wikipedia.org/wiki/List_of_S%26P_500_companies) and [SEC exchange data](https://www.sec.gov/files/company_tickers_exchange.json). The source snapshot and selected 20-row extract are distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
 The [snapshot](backend/data/companies.csv) is a copy of [S&P 500 constituents](https://github.com/datasets/s-and-p-500-companies) from CSV blob `a0c50c9cf956e999dd69ac810e25e435ccdfa9e9`. It covers 503 listed securities, including multiple share classes. It contains no headcount history, funding, hiring activity or intent. Headquarters describe locations, not sales territory. The sample does not represent all companies.
 
 The public API isolates Gmail and Drive by excluding private connectors altogether. It does not merge historical user results, mock Apollo or Explorium attributes, or raw external instructions. Legacy agents remain available for offline comparison. Generated text uses restricted templates. Each rationale, angle and headquarters statement must match the source ticker, field, quote and template before the critic sees it. A failed review yields no approved accounts. Fixed confidence 0.4 denotes sparse data and is not calibrated.

@@ -11,7 +11,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 
 from backend.agents.critic import CriticAgent
-from backend.agents.planner import PlannerAgent
+from backend.agents.planner import GROQ_MODEL, PlannerAgent
 from backend.grounding import Company, Plan, check, render
 from backend.memory.short_term import SessionMemory
 from backend.memory.vector_store import DATA, VectorStore, companies
@@ -46,7 +46,7 @@ def resources(directory):
         Company.model_validate(row)
     store = VectorStore(rows, directory)
     campaign = Campaign(rows)
-    version = "public-v3" + store.version + hashlib.sha256((DATA / "fit.csv").read_bytes()).hexdigest()
+    version = "public-v4" + GROQ_MODEL + store.version + hashlib.sha256((DATA / "fit.csv").read_bytes()).hexdigest()
     return store, campaign, SessionMemory(directory, version + str(bool(os.getenv("GROQ_API_KEY"))))
 
 
@@ -58,11 +58,12 @@ class Runner:
         store, campaign, cache = resources(root)
         tokens = 0
         spans = []
+        attempts = []
 
         def finish(result, hit):
             seconds = round(time.perf_counter() - start, 4)
             logger.info("gtm cache_hit=%s tokens=%d latency_s=%s", hit, tokens, seconds)
-            return dict(result, cache_hit=hit, total_latency_s=seconds, tokens=tokens, spans=spans)
+            return dict(result, cache_hit=hit, total_latency_s=seconds, tokens=tokens, spans=spans, attempts=attempts)
 
         cached = cache.get(query)
         if cached is not None:
@@ -111,7 +112,9 @@ class Runner:
                 state = critic(state)
                 metrics = state.memory["metrics"].get("critic", {})
                 tokens += metrics.get("tokens_in", 0) + metrics.get("tokens_out", 0)
-                if metrics:
+                attempts.append(dict(planner=usage, filters=plan["filters"], critic=metrics,
+                                     verdict=state.critic_status, candidates=[r["ticker"] for r in rows]))
+                if metrics.get("verified"):
                     llm_agents.add("critic")
                 done("critic", state.critic_status, {"verdict": state.critic_status})
                 if state.critic_status != "RETRY":

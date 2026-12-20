@@ -7,6 +7,8 @@ from typing import Dict, Any, List
 
 from backend.orchestrator.state import AgentState
 
+GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.1-8b-instant")
+
 logger = logging.getLogger("gtm.planner")
 
 # Strategy modes
@@ -29,6 +31,7 @@ STOP_WORDS = {
 
 PLANNER_SYSTEM_PROMPT = """You are a GTM search planner. Convert the user's natural language query into a structured search plan.
 
+Preserve company names and tickers in keywords. Use global unless a location is explicit.
 Return ONLY a JSON object with this exact schema:
 {
   "industry": "<one of: AI, saas, fintech, health, healthtech, enterprise>",
@@ -50,7 +53,7 @@ Rules:
 class PlannerAgent:
     """
     Converts user query into a structured execution plan.
-    Primary: Groq LLM (llama-3.1-70b-versatile) for true NL understanding.
+    Primary: Groq LLM (configurable model) for true NL understanding.
     Fallback: heuristic extraction if Groq is unavailable.
     On retries, consumes structured critic feedback to adapt deeply.
     """
@@ -219,7 +222,8 @@ class PlannerAgent:
         t0 = time.time()
         try:
             response = self._groq_client.chat.completions.create(
-                model="llama-3.3-70b-versatile",
+                model=GROQ_MODEL,
+                response_format={"type": "json_object"},
                 messages=[
                     {"role": "system", "content": PLANNER_SYSTEM_PROMPT},
                     {"role": "user",   "content": f'Query: "{query}"'},
@@ -255,12 +259,12 @@ class PlannerAgent:
                 "search_looseness":  parsed.get("search_looseness", "strict"),
                 "confidence":        parsed.get("confidence", 0.75),
                 "critic_feedback_applied": None,
-                "source": "groq/llama-3.3-70b-versatile",
+                "source": f"groq/{GROQ_MODEL}",
             }
 
             # Store metrics
             plan["usage"] = {
-                "source":    "groq/llama-3.3-70b-versatile",
+                "source":    f"groq/{GROQ_MODEL}",
                 "latency_s": latency,
                 "tokens_in": usage.prompt_tokens,
                 "tokens_out": usage.completion_tokens,
