@@ -261,7 +261,9 @@ Evaluate these results and return your verdict as JSON."""
             })
 
         if state.memory.get("snapshot_verified"):
-            if not self._is_relevant(state.query, enriched):
+            evidence = [{k: r[k] for k in ("company", "ticker", "segment", "industry", "headquarters", "exchange")}
+                        for r in enriched]
+            if not self._is_relevant(state.query, evidence):
                 return self._retry(state, {"error": "low_relevance", "suggestion": "retry keywords"})
             state.set_critic("PASS", "public records verified, relevant terms present")
             return state

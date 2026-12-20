@@ -37,3 +37,37 @@ def test_grounding_and_explanation():
         changed["citations"][key]["ticker"] = "wrong"
         with pytest.raises(ValueError):
             check(changed, source)
+
+
+def test_routes_and_stream(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from backend.api.main import app
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.setenv("GTM_DATA_DIR", str(tmp_path))
+    with TestClient(app) as client:
+        assert client.post("/run", json={"query": " "}).status_code == 422
+        with client.websocket_connect("/ws/run") as ws:
+            ws.send_json({"query": "Nvidia semiconductors"})
+            events = []
+            for _ in range(20):
+                event = ws.receive_json()
+                assert event["type"] != "error"
+                if event["type"] == "result":
+                    break
+                events.append(event["step"])
+            assert "critic" in events
+            assert event["data"]["results"][0]["ticker"] == "NVDA"
+        response = client.post("/run", json={"query": "Nvidia semiconductors"})
+        assert response.status_code == 200
+        assert response.json()["cache_hit"]
+        assert response.json()["results"] == event["data"]["results"]
+
+
+def test_private_data_not_loaded(tmp_path, monkeypatch):
+    from backend.tools.mcp_retrieval import MCPRetrievalTool
+    def forbidden(*args):
+        pytest.fail("private source called by public route")
+    monkeypatch.setattr(MCPRetrievalTool, "fetch", forbidden)
+    monkeypatch.setenv("GTM_DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    assert Runner().run("Apple hardware")["results"]
