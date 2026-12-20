@@ -1,0 +1,52 @@
+name: Verify demo
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  archive:
+    if: github.head_ref == 'maintenance/demo-verification' && github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create only the pre-merge tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          sha=06c52375a7c74efc88ef036be030eb203a1f16df
+          repo=Muheet-Mehraj/gtm-intelligence
+          test "$(gh api repos/$repo/commits/1aa5039bca86266c24b6065ff9affebd7b3ee3a5 --jq '.parents[0].sha')" = "$sha"
+          if ! gh api repos/$repo/git/ref/tags/v1-demo >/dev/null 2>&1; then
+            gh api --method POST repos/$repo/git/refs -f ref=refs/tags/v1-demo -f sha="$sha"
+          fi
+          test "$(gh api repos/$repo/git/ref/tags/v1-demo --jq '.object.sha')" = "$sha"
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install playwright==1.51.0 && playwright install --with-deps chromium
+      - name: Live site
+        id: live
+        continue-on-error: true
+        run: python tests/browser_smoke.py https://gtm-intelligence.onrender.com
+      - run: pip install -r backend/requirements.txt
+      - run: npm ci && npm run build
+        working-directory: frontend
+      - name: Local app
+        run: |
+          python -m uvicorn backend.api.main:app --port 8000 &
+          trap 'kill $!' EXIT
+          curl -fsS --retry-connrefused --retry 6 http://127.0.0.1:8000/ -o /dev/null
+          python tests/browser_smoke.py http://127.0.0.1:8000
+      - if: steps.live.outcome == 'failure'
+        run: exit 1
