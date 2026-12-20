@@ -11,7 +11,7 @@ logger = logging.getLogger("gtm.tools.scoring")
 # Signal weights — tunable per ICP definition
 SIGNAL_WEIGHTS = {
     "growth_funding":       0.30,
-    "mid_market_growth":    0.20,
+    "mid_market_size":    0.20,
     "hiring_aggressively":  0.15,
     "enterprise_scale":     0.10,
     "early_funding":        0.08,
@@ -55,9 +55,9 @@ def score_company(record: dict) -> float:
         score += SIGNAL_WEIGHTS.get(sig, 0.0)
 
     # 2. Employee band score (max ~0.35)
-    employees = record.get("employees", 0)
+    employees = record.get("employees")
     for (low, high), pts in EMPLOYEE_SCORE.items():
-        if low <= employees <= high:
+        if type(employees) is int and low <= employees <= high:
             score += pts
             break
 

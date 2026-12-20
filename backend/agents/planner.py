@@ -1,3 +1,4 @@
+import re
 import logging
 import os
 import time
@@ -258,7 +259,7 @@ class PlannerAgent:
             }
 
             # Store metrics
-            state_metrics = {
+            plan["usage"] = {
                 "source":    "groq/llama-3.3-70b-versatile",
                 "latency_s": latency,
                 "tokens_in": usage.prompt_tokens,
@@ -300,7 +301,7 @@ class PlannerAgent:
         return "AI"
 
     def _extract_region(self, query_lower: str) -> str:
-        if any(w in query_lower for w in ["us", "united states", "america"]):
+        if re.search(r"\b(us|united states|america)\b", query_lower):
             return "US"
         if any(w in query_lower for w in ["europe", "eu", "european"]):
             return "EU"

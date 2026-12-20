@@ -1,83 +1,70 @@
-import time
-from typing import List, Dict, Any
+"""Local latent semantic analysis embeddings and a content-versioned FAISS index."""
+import csv
+import hashlib
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-STOP_WORDS = {"find", "give", "show", "get", "list", "with", "that", "their",
-              "from", "into", "this", "have", "will", "they", "what", "which",
-              "companies", "company", "startups", "startup", "and", "for", "the"}
+import faiss
+import numpy as np
+from sklearn.decomposition import TruncatedSVD
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.preprocessing import normalize
+
+DATA = Path(__file__).resolve().parents[1] / "data"
+SOURCE = DATA / "companies.csv"
+
+
+def companies(path=SOURCE):
+    with path.open(encoding="utf-8", newline="") as stream:
+        return [dict(ticker=r["Symbol"], company=r["Security"], industry=r["GICS Sector"],
+                     segment=r["GICS Sub-Industry"], headquarters=r["Headquarters Location"],
+                     exchange=r["Exchange"]) for r in csv.DictReader(stream)]
 
 
 class VectorStore:
-    """
-    Keyword-based vector store simulating semantic search.
-    Stores past query → enriched results pairs.
-    Used to:
-      - Surface relevant past results for similar queries
-      - Avoid redundant retrieval on similar searches
-      - Improve future responses with accumulated context
-    """
+    def __init__(self, rows, directory):
+        self.rows = rows
+        docs = [" ".join(row.values()) for row in rows]
+        self.version = hashlib.sha256(("lsa-v1" + repr(docs)).encode()).hexdigest()
+        root = Path(directory) / self.version
+        root.mkdir(parents=True, exist_ok=True)
+        self.encoder = TfidfVectorizer(stop_words="english", sublinear_tf=True)
+        self.matrix = self.encoder.fit_transform(docs)
+        index = root / "accounts.faiss"
+        weights = root / "components.npy"
+        if index.exists() and weights.exists():
+            self.components = np.load(weights, allow_pickle=False)
+            self.index = faiss.read_index(str(index))
+        else:
+            model = TruncatedSVD(n_components=min(128, len(rows)-1), random_state=42)
+            model.fit(self.matrix)
+            self.components = model.components_
+            vectors = self.embed(self.matrix)
+            self.index = faiss.IndexFlatIP(vectors.shape[1])
+            self.index.add(vectors)
+            with TemporaryDirectory(dir=root) as temp:
+                tmp = Path(temp)
+                np.save(tmp / weights.name, self.components)
+                faiss.write_index(self.index, str(tmp / index.name))
+                os.replace(tmp / weights.name, weights)
+                os.replace(tmp / index.name, index)
 
-    def __init__(self):
-        # Each entry: { query, results, signals, ts }
-        self.entries: List[Dict[str, Any]] = []
+    def embed(self, matrix):
+        return np.ascontiguousarray(normalize(matrix @ self.components.T), dtype="float32")
 
-    def add(self, query: str, results: List[Dict[str, Any]], signals: List[str]) -> None:
-        """Store a query and its enriched results."""
-        self.entries.append({
-            "query":   query,
-            "results": results,
-            "signals": signals,
-            "ts":      time.time(),
-        })
-
-    def search(self, query: str, top_k: int = 3) -> List[Dict[str, Any]]:
-        """
-        Find past results relevant to the current query.
-        Returns a flat list of enriched company records scored by relevance.
-        """
-        if not self.entries:
+    def search(self, query, k=5, method="hybrid"):
+        x = self.encoder.transform([query])
+        if not x.nnz:
             return []
-
-        terms = self._extract_terms(query)
-        if not terms:
-            return []
-
-        scored: List[tuple] = []
-        for entry in self.entries:
-            entry_text = (entry["query"] + " " + str(entry["signals"])).lower()
-            score = sum(1 for t in terms if t in entry_text)
-            if score > 0:
-                scored.append((score, entry))
-
-        scored.sort(key=lambda x: x[0], reverse=True)
-
-        # Flatten top matching entries into a deduplicated company list
-        seen = set()
-        results = []
-        for _, entry in scored[:top_k]:
-            for record in entry["results"]:
-                name = record.get("company", "")
-                if name not in seen:
-                    seen.add(name)
-                    results.append(record)
-
-        return results
-
-    def get_similar_signals(self, query: str) -> List[str]:
-        """Return signals from past similar queries — used to boost enrichment."""
-        past = self.search(query, top_k=2)
-        signals = []
-        for r in past:
-            signals.extend(r.get("signals", []))
-        return list(set(signals))
-
-    def size(self) -> int:
-        return len(self.entries)
-
-    def clear(self) -> None:
-        self.entries = []
-
-    def _extract_terms(self, query: str) -> List[str]:
-        return [
-            w for w in query.lower().split()
-            if len(w) > 3 and w not in STOP_WORDS
-        ]
+        lexical = (self.matrix @ x.T).toarray().ravel()
+        if method == "keyword":
+            scores = lexical
+        else:
+            distances, ids = self.index.search(self.embed(x), len(self.rows))
+            scores = np.zeros(len(self.rows))
+            scores[ids[0]] = distances[0]
+            if method == "hybrid":
+                scores = 0.7 * lexical + 0.3 * scores
+                scores[lexical == 0] = 0
+        return [self.rows[i] for i in np.argsort(-scores, kind="stable")[:k] if scores[i] > 0]

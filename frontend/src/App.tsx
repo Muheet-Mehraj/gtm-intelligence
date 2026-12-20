@@ -266,8 +266,11 @@ type AgentStep = {
 };
 
 type Company = {
-  company: string; industry: string; region: string; employees: number;
-  funding: string; icp_score: number; confidence: number;
+  company: string; industry: string; ticker: string; headquarters: string; segment: string; exchange: string;
+  recommended_angle: string;
+  citations: Record<string, {ticker: string; field: string; quote: string}>;
+  shap_logit: Record<string, number>;
+  icp_score: number; confidence: number;
   signals: string[]; insight: string; why_this_result?: string;
 };
 
@@ -292,10 +295,8 @@ const STEP_LABELS: Record<string, string> = {
 };
 
 const SUGGESTIONS = [
-  "Find high-growth AI SaaS companies in the US",
-  "Identify fintech startups hiring aggressively",
-  "Find companies likely to churn their current GTM tools",
-  "Enterprise health tech companies scaling in Europe",
+  "Microsoft software", "Semiconductors in California",
+  "Seattle restaurants", "Payment processing",
 ];
 
 const WS_URL = `${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}/ws/run`;
@@ -314,9 +315,8 @@ function CompanyCard({ c, selected, onClick }: { c: Company; selected: boolean; 
         <div className={`icp-badge ${icpClass(c.icp_score)}`}>{icpLabel(c.icp_score)}</div>
       </div>
       <div className="card-meta">
-        {[["Industry", c.industry], ["Region", c.region],
-          ["Employees", c.employees?.toLocaleString() ?? "—"],
-          ["Funding", c.funding ?? "—"],
+        {[["Industry", c.industry], ["HQ", c.headquarters],
+          ["Segment", c.segment], ["Ticker", c.ticker],
           ["Confidence", `${Math.round((c.confidence ?? 0) * 100)}%`]
         ].map(([k, v]) => (
           <div key={k} className="mpill">
@@ -347,80 +347,34 @@ function CompanyCard({ c, selected, onClick }: { c: Company; selected: boolean; 
 
 /* DETAIL PANEL */
 function DetailPanel({ company, result }: { company: Company | null; result: GTMResult }) {
-  const [tab, setTab] = useState<"email" | "personas" | "competitive" | "trace">("email");
+  const [tab, setTab] = useState<"email" | "evidence" | "fit" | "trace">("email");
 
   const emailEntry = result.gtm_strategy?.email_snippets as Array<{ company: string; email: string }> | undefined;
-  const personaEntry = result.gtm_strategy?.persona_targeting as Array<{ company: string; personas: Record<string, unknown> }> | undefined;
-  const compEntry = result.gtm_strategy?.competitive_intelligence as Array<{ company: string; competitive: Record<string, string> }> | undefined;
-
-  const email = company ? emailEntry?.find(e => e.company === company.company)?.email : undefined;
-
-  const personasRaw = company ? personaEntry?.find(p => p.company === company.company)?.personas : undefined;
-  const personasArr = personasRaw
-    ? Object.values(personasRaw).map((p: unknown) => {
-        const persona = p as Record<string, string>;
-        return { title: persona.persona ?? "", description: persona.value_prop ?? persona.pain_point ?? "" };
-      })
-    : undefined;
-
-  const compRaw = company ? compEntry?.find(c => c.company === company.company)?.competitive : undefined;
-  const compArr = compRaw?.likely_stack
-    ? compRaw.likely_stack.split(",").map((name: string, i: number) => ({
-        name: name.trim(), score: Math.max(0.3, 0.85 - i * 0.12),
-      }))
-    : undefined;
-
-  const defaultEmail = company
-    ? `Hi,\n\nNoticed that ${company.company} is ${company.signals?.[0]?.replace(/_/g, " ") ?? "scaling rapidly"} — a strong signal.\n\nFor teams at this stage, we typically see the biggest wins by focusing on outbound efficiency and pipeline velocity.\n\nWe've helped similar companies hit their goals faster. Open to a 15-min call?\n\nBest`
-    : "";
-
-  const defaultPersonas = [
-    { title: "VP of Sales", description: "Focused on pipeline velocity and outbound conversion metrics." },
-    { title: "Head of RevOps", description: "Owns data quality and CRM hygiene across the GTM stack." },
-    { title: "CMO", description: "Driving brand awareness and inbound lead generation." },
-    { title: "CEO / Founder", description: "Early-stage GTM ownership, looking for scalable growth levers." },
-  ];
-  const defaultCompetitive = [
-    { name: "Salesforce", score: 0.82 }, { name: "HubSpot", score: 0.74 },
-    { name: "Apollo.io", score: 0.61 }, { name: "Outreach", score: 0.45 },
-  ];
-
+  const email = emailEntry?.find(e => e.company === company?.company)?.email;
   return (
     <div className="detail-panel">
       {company && (
         <div className="dsec">
           <div className="dsec-hdr"><div className="ddot" />{company.company} — GTM Intelligence</div>
           <div className="dtabs">
-            {(["email", "personas", "competitive", "trace"] as const).map(t => (
+            {(["email", "evidence", "fit", "trace"] as const).map(t => (
               <button key={t} className={`tab ${tab === t ? "active" : ""}`} onClick={() => setTab(t)}>
                 {t.toUpperCase()}
               </button>
             ))}
           </div>
-          {tab === "email" && <div className="email-body">{email ?? defaultEmail}</div>}
-          {tab === "personas" && (
-            <div className="personas-grid">
-              {(personasArr ?? defaultPersonas).map((p, i) => (
-                <div key={i} className="persona-card">
-                  <div className="persona-title">{p.title}</div>
-                  <div className="persona-desc">{p.description}</div>
-                </div>
-              ))}
-            </div>
-          )}
-          {tab === "competitive" && (
-            <div>
-              {(compArr ?? defaultCompetitive).map((c, i) => (
-                <div key={i} className="comp-row">
-                  <div className="comp-name">{c.name}</div>
-                  <div className="comp-bar-wrap">
-                    <div className="comp-bar" style={{ width: `${Math.round(c.score * 100)}%` }} />
-                  </div>
-                  <div className="comp-score">{Math.round(c.score * 100)}%</div>
-                </div>
-              ))}
-            </div>
-          )}
+          {tab === "email" && <div className="email-body">{email ?? "No verified email available."}</div>}
+          {tab === "evidence" && <div className="email-body">
+            <p>{company.recommended_angle}</p>
+            {Object.entries(company.citations ?? {}).map(([key, citation]) =>
+              <p key={key}>{key.replace(/_/g, " ")} · {citation.ticker} / {citation.field} · {citation.quote}</p>)}
+            <a style={{color:"inherit"}} href="https://github.com/Muheet-Mehraj/gtm-intelligence/blob/main/backend/data/companies.csv">Public snapshot</a>
+          </div>}
+          {tab === "fit" && <div className="email-body">
+            Software and payment services campaign fit. Top SHAP contributions in log odds, including absent terms.
+            {Object.entries(company.shap_logit ?? {}).sort((a,b) => Math.abs(b[1])-Math.abs(a[1])).slice(0,6)
+              .map(([term,value]) => <p key={term}>{term} · {value.toFixed(3)}</p>)}
+          </div>}
           {tab === "trace" && (
             <div className="trace-list">
               {result.reasoning_trace.map((t, i) => (
@@ -462,7 +416,7 @@ export default function App() {
   const [running, setRunning]   = useState(false);
   const [view, setView]         = useState<"companies" | "detail">("companies");
   const [selected, setSelected] = useState<Company | null>(null);
-  const [sort, setSort]         = useState<"icp" | "employees" | "confidence">("icp");
+  const [sort, setSort]         = useState<"icp" | "name" | "relevance">("relevance");
   const wsRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
@@ -529,8 +483,8 @@ export default function App() {
   const sorted = result?.results
     ? [...result.results].sort((a, b) =>
         sort === "icp"       ? b.icp_score - a.icp_score :
-        sort === "employees" ? (b.employees ?? 0) - (a.employees ?? 0) :
-        b.confidence - a.confidence
+        sort === "name" ? a.company.localeCompare(b.company) :
+        0
       )
     : [];
 
@@ -555,7 +509,7 @@ export default function App() {
             value={query}
             onChange={e => setQuery(e.target.value)}
             onKeyDown={e => e.key === "Enter" && runQuery()}
-            placeholder="Describe your ideal customer profile..."
+            placeholder="Search public companies by name, sector or headquarters"
           />
           <button className="run-btn" onClick={runQuery} disabled={running || !query.trim()}>
             {running ? "Running…" : "Run →"}
@@ -654,7 +608,7 @@ export default function App() {
             <div className="empty-state">
               <div className="empty-icon">◈</div>
               <h2>Multi-agent outbound engine</h2>
-              <p>Enter a natural language ICP query above to identify and score target accounts.</p>
+              <p>Search the public company snapshot. Fit scores reflect a software and payments campaign.</p>
             </div>
           )}
 
@@ -683,9 +637,9 @@ export default function App() {
                 <>
                   <div className="sort-bar">
                     <span className="sort-lbl">SORT BY</span>
-                    {(["icp", "employees", "confidence"] as const).map(s => (
+                    {(["relevance", "icp", "name"] as const).map(s => (
                       <button key={s} className={`sort-btn ${sort === s ? "active" : ""}`} onClick={() => setSort(s)}>
-                        {s === "icp" ? "ICP Score" : s === "employees" ? "Employees" : "Confidence"}
+                        {s === "icp" ? "ICP Score" : s === "name" ? "Name" : "Relevance"}
                       </button>
                     ))}
                   </div>

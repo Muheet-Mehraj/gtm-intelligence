@@ -1,330 +1,52 @@
 # GTM Intelligence
 
-> Multi-agent outbound intelligence engine. Takes a natural language ICP query and returns enriched, scored target accounts with personalized GTM strategy — through iterative self-correction, not single-pass generation.
+Search a frozen public-company directory by name, headquarters, sector or sub-industry. Results include a suggested outreach question, source citations and an explained campaign-fit score. Try **Microsoft software** or **Seattle restaurants**.
 
----
+## Run locally
 
-## 🌐 Live Demo
+Use Python 3.11 and Node 22. Run the backend from the repository root.
 
-| Component | Production URL |
-|---|---|
-| **Web UI & Backend API** | https://gtm-intelligence.onrender.com |
-| **WebSocket Stream** | wss://gtm-intelligence.onrender.com/ws/run |
-
-> ⚠️ **Cold start:** The application is hosted on Render's free tier as a unified service. The container may take **30–50 seconds to wake up** on the first request. If the webpage or streaming socket connection times out initially, please refresh after a few moments.
-
----  
-
-## Why this system
-
-Most GTM tooling produces static outputs: run a query, get a list, move on. Real GTM teams don't work that way — they validate, refine, and adapt based on feedback before acting.
-
-This system is designed to mirror that workflow. It combines data retrieval, ICP scoring, and strategy generation inside a critic-driven feedback loop that iteratively improves its own outputs. If results are weak, misaligned, or hallucinated, the system catches it and re-plans — without human intervention.
-
-The result is a pipeline that behaves less like a prompt chain and more like a junior analyst that checks its own work.
-
----
-
-## Example
-
-**Input**
-```json
-{ "query": "Find AI companies hiring aggressively" }
-
-```
-
-**Output (single result)**
-
-```json
-{
-  "company": "ScaleAI",
-  "signals": ["growth_funding", "hiring_aggressively", "high_intent"],
-  "open_roles": ["Account Executive", "SDR", "RevOps Manager", "VP Sales"],
-  "apollo_intent_score": 0.91,
-  "growth_trajectory": "late hypergrowth",
-  "icp_score": 1.0,
-  "why_this_result": "Series E + rapid SDR hiring + high outbound intent",
-  "recommended_angle": "Help scale outbound efficiency before headcount growth outpaces pipeline"
-}
-
-```
-
-**Reasoning trace**
-
-```
-planner: strategy=signal_driven, industry=AI, region=global
-retrieval: 8 candidate accounts found
-enrichment: ranked 8 records — top: ScaleAI (1.00) → bottom: DataRobot (0.74)
-critic: PASS — relevance OK, signals present, no hallucinations
-pipeline complete — confidence: 0.87, retries: 0
-
-```
-
----
-
-## Architecture
-![GTM Intelligence Architecture](./docs/architecture.png)
----
-
-## MCP Integration
-
-The retrieval agent connects to real data sources via the **Model Context Protocol (MCP)**:
-
-| MCP Server | What it does |
-| --- | --- |
-| Gmail MCP | Searches inbox for emails mentioning target companies or industry keywords — extracts buying signals, hiring mentions, and funding references |
-| Google Drive MCP | Scans documents (CRM exports, prospect lists, research docs, meeting notes) for company intel and sales targets |
-
-Real records from MCP are merged with the mock/Explorium dataset and deduplicated by company name. Each MCP-sourced record carries a `data_source` field (`"gmail"` or `"gdrive"`) and is passed through the same enrichment, ICP scoring, and GTM strategy pipeline as all other records.
-
-MCP failures are isolated — if Gmail or Drive is unavailable, the pipeline continues with mock data and logs the skip reason in the reasoning trace. This ensures MCP never crashes the pipeline.
-
-```
-tools/mcp_retrieval.py   ← MCP tool (Gmail + Drive)
-agents/retrieval.py      ← merges MCP results with mock data
-
-```
-
----
-
-## Design Decisions
-
-**Critic-driven retry loop over single-pass output**
-Most pipelines trust their own output. This system doesn't. The Critic agent validates results before they reach the user — checking for hallucinations, region/industry mismatches, missing signals, and low relevance. On failure, it generates structured feedback (not just a flag) that the Planner uses to re-plan. This makes the system self-correcting without manual intervention.
-
-**Heuristic scoring over hardcoded ranking**
-Retrieval and enrichment use weighted multi-factor scoring — signal weights, employee bands, funding stage, intent scores — rather than fixed ordering. This means results are ranked by genuine ICP fit, not position in a database.
-
-**Soft matching and fallback hierarchy**
-Strict filters can over-constrain queries and return nothing useful. The retrieval layer degrades gracefully: exact match → soft industry/region match → diverse sample fallback. This prevents empty results from propagating through the pipeline.
-
-**Simulated real-world data imperfections**
-The system is built to handle missing fields, schema inconsistencies, and partial API failures — not just clean inputs. Enrichment exceptions skip the affected record and continue; GTM failures surface an error without crashing the run. This reflects how production data actually behaves.
-
-**MCP as an additive layer, not a dependency**
-The MCP retrieval tool augments results without blocking the pipeline. If no matching emails or documents are found, the system proceeds normally. This makes MCP a genuine signal amplifier rather than a fragile integration point.
-
-**Retry cap at 3 cycles**
-Unlimited retries would mask bad queries and inflate latency. Three cycles is enough to recover from retrieval misses and soft failures while forcing the system to surface a hard stop (`FAIL`) when the query is genuinely unanswerable.
-
----
-
-## Handling Ambiguity
-
-Vague or incomplete queries are a real input condition, not an edge case. The system handles them through three mechanisms:
-
-* **Soft matching in retrieval** — when strict filters return too few candidates, the retrieval layer expands to broader keyword and region matching before falling back to a diverse sample
-* **Filter relaxation on retry** — if the Critic rejects results as too narrow or misaligned, the Planner can widen region scope, relax industry constraints, or shift entity type on the next pass
-* **Confidence signalling** — every pipeline run produces a `confidence` score (0.0–1.0) so downstream consumers know how much to trust the output
-
----
-
-## Key Features
-
-### Multi-Agent Orchestration
-
-Five specialized agents with clear separation of concerns:
-
-* **Planner** — converts natural language query into a structured execution plan (`entity_type`, `filters`, `tasks`, `strategy`, `confidence`)
-* **Retrieval** — fetches and scores candidate companies using industry + region + keyword matching with soft fallback; merges real signals from Gmail + Drive via MCP
-* **Enrichment** — computes ICP scores, buying signals, insights, and `why_this_result` explanations per account
-* **Critic** — validates results for relevance, hallucinations, region/industry mismatch, quality, and signal presence; generates structured feedback for replanning
-* **GTM Strategy** — generates personalized email hooks, multi-persona messaging, and competitive positioning
-
-### Critic Feedback Loop
-
-The Critic is not just a validator — it is a feedback engine. It returns `PASS | RETRY | FAIL` with a structured reason. On `RETRY`, that reason is stored in `state.memory["critic_feedback"]` and passed directly to the Planner, which uses it to adjust region, industry, or search scope before re-running the full pipeline. The full reasoning trace is preserved across all retry cycles, giving complete visibility into how the system corrected itself.
-
-### Memory System
-
-* **SessionMemory** — TTL-based exact query cache (5 min). Repeat queries return instantly without re-running the pipeline.
-* **VectorStore** — keyword-similarity store of past query→result pairs. Similar future queries are augmented with relevant past records and signals, improving retrieval quality over time.
-
-### ICP Scoring Engine
-
-Multi-factor scoring in `enrichment.py`:
-
-* Signal weights (`growth_funding`, `mid_market_growth`, `enterprise_scale`, `early_stage_team`, `hiring_aggressively`, `churn_risk`, `late_stage`)
-* Employee band scoring
-* Funding stage scoring
-* Apollo intent score boost
-* Explorium GTM fit boost
-* Churn risk adjustment
-
-### Buying Signal Detection
-
-Signals detected per company: `growth_funding`, `mid_market_growth`, `enterprise_scale`, `early_stage_team`, `hiring_aggressively`, `churn_risk`, `late_stage`.
-
-### Multi-Persona Targeting
-
-GTM Strategy agent generates tailored messaging for VP Sales, CEO, and CTO — each with persona-specific pain points, value props, hooks, and CTAs.
-
-### Competitive Intelligence
-
-Per-company competitive stack inference and positioning strategy based on industry and detected signals.
-
-### Real-time Streaming via WebSocket
-
-The frontend connects to `/ws/run` and receives live `agent_update` events as each pipeline step completes — showing agent status, retry indicators, and confidence updates in real time.
-
----
-
-## Failure Handling
-
-The system is designed to degrade gracefully under real-world conditions — partial data, API failures, and over-constrained queries are all handled explicitly rather than crashing the run.
-
-| Failure Mode | Response |
-| --- | --- |
-| Empty retrieval | Soft fallback → industry/region soft match → diverse sample |
-| MCP unavailable | Log and skip — pipeline continues with mock data |
-| Critic RETRY | Planner re-plans with structured feedback; up to 3 attempts |
-| Critic FAIL | Hard stop, return errors |
-| Enrichment exception | Skip record, continue pipeline |
-| GTM exception | Return empty strategy, surface error |
-| Critic crash | Default to PASS, log warning |
-
----
-
-## Tech Stack
-
-| Layer | Technology |
-| --- | --- |
-| Backend & Server | FastAPI + Python + Uvicorn |
-| WebSocket | FastAPI WebSocket |
-| Rate Limiting | slowapi |
-| MCP Integration | Anthropic MCP client — Gmail + Google Drive |
-| Frontend | React + TypeScript + Vite |
-| Memory | In-memory TTL cache + keyword vector store |
-| Observability | Structured logging + reasoning trace + span tracer |
-
----
-
-## Project Structure
-
-```
-backend/
-├── agents/
-│   ├── planner.py        # query → structured plan
-│   ├── retrieval.py      # plan → data + MCP merge
-│   ├── enrichment.py     # signals, ICP scoring, insights
-│   ├── critic.py         # validation + retry logic
-│   └── gtm_strategy.py   # hooks, emails, personas, competitive
-├── orchestrator/
-│   ├── runner.py         # execution loop + retry handling
-│   └── state.py          # shared AgentState dataclass
-├── memory/
-│   ├── short_term.py     # TTL session cache
-│   └── vector_store.py   # keyword similarity store
-├── tools/
-│   ├── mcp_retrieval.py  # Gmail + Drive via MCP
-│   ├── explorium.py      # Explorium mock
-│   ├── apollo.py         # Apollo mock
-│   └── scoring.py        # ICP scoring engine
-├── api/
-│   ├── main.py           # FastAPI app (Mounts static frontend/dist + WebSocket route)
-│   ├── routes.py         # POST /run
-│   └── websocket.py      # streaming agent updates
-└── observability/
-    ├── logger.py
-    └── tracer.py
-
-frontend/
-├── src/
-│   └── App.tsx           # React UI with agent timeline
-└── vite.config.js        # Bundled configuration with local proxy loopback
-
-```
-
----
-
-## Running Locally
-
-```bash
-# 1. Start Backend Server (run from project root)
-source venv/Scripts/activate        # Windows venv activation
+```sh
+python -m pip install -r backend/requirements.txt pytest==8.3.5
 python -m uvicorn backend.api.main:app --reload --port 8000
-
-# 2. Launch Development Frontend (Separate terminal)
-cd frontend
-npm install
-npm run dev
-
 ```
 
-* Backend / API routes handle connections on `http://localhost:8000`
-* Frontend dev server runs on `http://localhost:5173` (Proxies `/ws` entries locally to port 8000)
+In a second terminal run `cd frontend`, `npm ci` and `npm run dev`. The development client uses port 5173. For a single service, build with `cd frontend && npm ci && npm run build` before starting Uvicorn from the root. On Render, bind to `0.0.0.0` and use `--port $PORT`.
 
----
+Both POST `/run` and WebSocket `/ws/run` accept `{"query":"Microsoft software"}`. Streaming emits `agent_update` events before the final `result`. Queries are limited to 500 characters. The optional `GROQ_API_KEY` sends queries and public record summaries to Groq for planning and criticism. Without it the pipeline runs offline.
 
-## Deployment
+## Data and evidence
 
-### Render Configuration (Single Web Service)
+The [snapshot](backend/data/companies.csv) is a copy of [S&P 500 constituents](https://github.com/datasets/s-and-p-500-companies) from CSV blob `a0c50c9cf956e999dd69ac810e25e435ccdfa9e9`. It covers 503 listed securities, including multiple share classes. It contains no headcount history, funding, hiring activity or intent. Headquarters describe locations, not sales territory. The sample does not represent all companies.
 
-The production infrastructure is packaged inside a single web service instance to prevent multi-domain CORS complications and eliminate separate platform dependencies.
+The public API isolates Gmail and Drive by excluding private connectors altogether. It does not merge historical user results, mock Apollo or Explorium attributes, or raw external instructions. Legacy agents remain available for offline comparison. Generated text uses restricted templates. Each rationale, angle and headquarters statement must match the source ticker, field, quote and template before the critic sees it. A failed review yields no approved accounts. Fixed confidence 0.4 denotes sparse data and is not calibrated.
 
-* **Platform:** Render (Web Service)
-* **Environment / Runtime:** Python 3
-* **Root Directory:** *(Leave Blank / Repo Root)*
-* **Build Command:**
-```bash
-cd frontend && npm install && npm run build && cd .. && pip install -r backend/requirements.txt
+## Search and scoring
 
+Planning overlaps retrieval. The runner scores accounts concurrently. TF-IDF is projected into 128-dimensional latent semantic analysis embeddings and indexed by FAISS inner product after normalization. Hybrid ranking uses 70% lexical and 30% semantic similarity with lexical overlap required. A retry uses lexical retrieval. The planner's region filter restricts supported results, while free-text industry terms contribute to ranking.
+
+Set `GTM_DATA_DIR` to a **private writable persistent directory** (default `.gtm`). FAISS and projection weights reload there after restart. SQLite stores up to 500 successful responses for 15 minutes using a versioned query hash. Responses may contain query text. Ephemeral hosting loses this directory on redeploy. Restrict access to trusted processes. Logs include latency, cache status and reported LLM tokens.
+
+[59 explicitly assigned campaign labels](backend/data/fit.csv) describe a hypothetical software, IT services and payments campaign. Thirty positive examples include application software and payment processors. The 29 negatives include consumer products, energy, banks and other sectors. Logistic regression uses binary sector and segment words. The score estimates fit to this rubric. It does not estimate conversion. Exact interventional linear SHAP terms sum with the training-background base value to the model logit. The client shows the largest contributions.
+
+## Reproduce the evaluation
+
+```sh
+python -m pytest -q tests
+python -m evaluation.benchmark
 ```
 
+[Measured CI run](https://github.com/Muheet-Mehraj/gtm-intelligence/actions/runs/50605105925) on 40 [authored queries](evaluation/queries.json) with one labeled ticker per query. The queries were designed for a 20-company subset, so other plausible answers in the full snapshot can count as misses. This is a lookup benchmark, with no independent test of broad intent or positive buying signals.
 
-* **Start Command:**
-```bash
-python -m uvicorn backend.api.main:app --host 0.0.0.0 --port 8000
+| Full snapshot | Precision and recall at 1 | Recall at 5 | Precision at 5 |
+|---|---:|---:|---:|
+| Original keyword ranker | 87.5% | 97.5% | 19.5% |
+| TF-IDF | 90% | 97.5% | 19.5% |
+| LSA + FAISS | 55% | 97.5% | 19.5% |
+| Hybrid | 90% | 97.5% | 19.5% |
 
-```
+The legacy 20-company test returned 100% precision at 1 but retried all 40 relevant records because funding and headcount were unavailable. The public fallback critic passed 0/40 incorrect accounts and retried 0/40 correct ones. These are paired single-record tests with simple negatives. They do not measure Groq.
 
+Both checked text fields were supported on 40 clean records (0/80 errors). Adding a false funding claim to one field per record yielded 40/80 unsupported fields with validation off. With validation on, all 40 altered records were rejected, so zero false claims escaped and no altered records survived. This measures rejection of synthetic errors, not an observed LLM hallucination rate.
 
-
----
-
-## Current Limitations
-
-* Apollo and Explorium data sources are mocked; real API keys would be drop-in replacements
-* MCP retrieval quality depends on available Gmail/Drive context in the connected account
-* Agent steps run sequentially — async parallelization is a planned improvement
-* Vector memory is in-process only and resets on server restart (pgvector migration planned)
-
----
-
-## API
-
-### POST `/run`
-
-Rate limited: 20 requests/minute
-
-```json
-{ "query": "Find high-growth AI SaaS companies in the US" }
-
-```
-
-### WebSocket `/ws/run`
-
-Send: `{ "query": "..." }`
-
-Receive: stream of `agent_update` events + final `result`
-
-```json
-{ "type": "agent_update", "step": "planner", "status": "done", "detail": "..." }
-{ "type": "agent_update", "step": "critic",  "status": "retry", "detail": "..." }
-{ "type": "result", "data": { "plan": {}, "results": [], "gtm_strategy": {}, "confidence": 0.87 } }
-
-```
-
----
-
-## Observability
-
-Every pipeline run produces a complete audit trail:
-
-* `reasoning_trace` — human-readable log of every agent decision
-* `spans` — structured tracer events per agent
-* `errors` — accumulated error list
-* `retry_count` — number of critic-triggered replanning cycles
-* `confidence` — final pipeline confidence score (0.0–1.0)
-
-
+Five-fold stratified out-of-fold ROC AUC was 1.00 for the learned score and 0.50 for the old weights. The labels closely track the same industry words the model uses, and the old score has no usable intent, funding or employee inputs here. This comparison cannot establish generalization to real deals. Validate on separately collected account outcomes before using this as a revenue forecast.

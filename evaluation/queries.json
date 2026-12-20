@@ -1,0 +1,202 @@
+[
+  {
+    "query": "Apple hardware",
+    "ticker": "AAPL",
+    "expected_signals": []
+  },
+  {
+    "query": "Cupertino technology",
+    "ticker": "AAPL",
+    "expected_signals": []
+  },
+  {
+    "query": "Amazon retail",
+    "ticker": "AMZN",
+    "expected_signals": []
+  },
+  {
+    "query": "Seattle broadline",
+    "ticker": "AMZN",
+    "expected_signals": []
+  },
+  {
+    "query": "Boeing defense",
+    "ticker": "BA",
+    "expected_signals": []
+  },
+  {
+    "query": "Arlington aerospace",
+    "ticker": "BA",
+    "expected_signals": []
+  },
+  {
+    "query": "Caterpillar machinery",
+    "ticker": "CAT",
+    "expected_signals": []
+  },
+  {
+    "query": "Irving construction equipment",
+    "ticker": "CAT",
+    "expected_signals": []
+  },
+  {
+    "query": "Chevron energy",
+    "ticker": "CVX",
+    "expected_signals": []
+  },
+  {
+    "query": "Houston integrated oil",
+    "ticker": "CVX",
+    "expected_signals": []
+  },
+  {
+    "query": "Coca-Cola beverages",
+    "ticker": "KO",
+    "expected_signals": []
+  },
+  {
+    "query": "Atlanta soft drinks",
+    "ticker": "KO",
+    "expected_signals": []
+  },
+  {
+    "query": "ExxonMobil energy",
+    "ticker": "XOM",
+    "expected_signals": []
+  },
+  {
+    "query": "Irving integrated gas",
+    "ticker": "XOM",
+    "expected_signals": []
+  },
+  {
+    "query": "Goldman brokerage",
+    "ticker": "GS",
+    "expected_signals": []
+  },
+  {
+    "query": "investment banking",
+    "ticker": "GS",
+    "expected_signals": []
+  },
+  {
+    "query": "Johnson pharmaceuticals",
+    "ticker": "JNJ",
+    "expected_signals": []
+  },
+  {
+    "query": "Brunswick health",
+    "ticker": "JNJ",
+    "expected_signals": []
+  },
+  {
+    "query": "JPMorgan banks",
+    "ticker": "JPM",
+    "expected_signals": []
+  },
+  {
+    "query": "diversified banks",
+    "ticker": "JPM",
+    "expected_signals": []
+  },
+  {
+    "query": "Mastercard payment processing",
+    "ticker": "MA",
+    "expected_signals": []
+  },
+  {
+    "query": "Harrison financials",
+    "ticker": "MA",
+    "expected_signals": []
+  },
+  {
+    "query": "McDonald's restaurants",
+    "ticker": "MCD",
+    "expected_signals": []
+  },
+  {
+    "query": "Chicago restaurants",
+    "ticker": "MCD",
+    "expected_signals": []
+  },
+  {
+    "query": "Merck pharmaceuticals",
+    "ticker": "MRK",
+    "expected_signals": []
+  },
+  {
+    "query": "Kenilworth health",
+    "ticker": "MRK",
+    "expected_signals": []
+  },
+  {
+    "query": "Microsoft software",
+    "ticker": "MSFT",
+    "expected_signals": []
+  },
+  {
+    "query": "Redmond systems",
+    "ticker": "MSFT",
+    "expected_signals": []
+  },
+  {
+    "query": "Nvidia semiconductors",
+    "ticker": "NVDA",
+    "expected_signals": []
+  },
+  {
+    "query": "Santa Clara technology",
+    "ticker": "NVDA",
+    "expected_signals": []
+  },
+  {
+    "query": "PepsiCo drinks",
+    "ticker": "PEP",
+    "expected_signals": []
+  },
+  {
+    "query": "Purchase beverages",
+    "ticker": "PEP",
+    "expected_signals": []
+  },
+  {
+    "query": "Pfizer pharmaceuticals",
+    "ticker": "PFE",
+    "expected_signals": []
+  },
+  {
+    "query": "York pharmaceuticals",
+    "ticker": "PFE",
+    "expected_signals": []
+  },
+  {
+    "query": "Starbucks restaurants",
+    "ticker": "SBUX",
+    "expected_signals": []
+  },
+  {
+    "query": "Seattle restaurants",
+    "ticker": "SBUX",
+    "expected_signals": []
+  },
+  {
+    "query": "UnitedHealth group",
+    "ticker": "UNH",
+    "expected_signals": []
+  },
+  {
+    "query": "managed health care",
+    "ticker": "UNH",
+    "expected_signals": []
+  },
+  {
+    "query": "Visa processing",
+    "ticker": "V",
+    "expected_signals": []
+  },
+  {
+    "query": "Francisco payment",
+    "ticker": "V",
+    "expected_signals": []
+  }
+]

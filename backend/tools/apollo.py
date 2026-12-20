@@ -48,7 +48,7 @@ class ApolloClient:
     def _enrich_one(self, item: dict) -> dict:
         item = item.copy()
         company = item.get("company", "unknown").lower().replace(" ", "-")
-        employees = item.get("employees", 0)
+        employees = item.get("employees")
         funding = item.get("funding", "")
 
         # LinkedIn URL
@@ -58,7 +58,7 @@ class ApolloClient:
         item["revenue_estimate"] = REVENUE_BY_STAGE.get(funding, "Unknown")
 
         # Tech maturity from headcount
-        item["tech_maturity"] = self._maturity(employees)
+        item["tech_maturity"] = self._maturity(employees) if type(employees) is int else "unknown"
 
         # Apollo-style job posting signal
         item["open_roles"] = self._infer_open_roles(item)
@@ -90,6 +90,5 @@ class ApolloClient:
         signals = item.get("signals", [])
         if "growth_funding"       in signals: score += 0.3
         if "hiring_aggressively"  in signals: score += 0.2
-        if "mid_market_growth"    in signals: score += 0.1
         if "enterprise_scale"     in signals: score += 0.1
         return round(min(score, 1.0), 2)
