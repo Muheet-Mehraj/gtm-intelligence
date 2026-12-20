@@ -46,7 +46,7 @@ def resources(directory):
         Company.model_validate(row)
     store = VectorStore(rows, directory)
     campaign = Campaign(rows)
-    version = "public-v5" + os.getenv("GROQ_MODEL", "auto") + store.version + hashlib.sha256((DATA / "fit.csv").read_bytes()).hexdigest()
+    version = "public-v6" + os.getenv("GROQ_MODEL", "auto") + store.version + hashlib.sha256((DATA / "fit.csv").read_bytes()).hexdigest()
     return store, campaign, SessionMemory(directory, version + str(bool(os.getenv("GROQ_API_KEY"))))
 
 
@@ -123,11 +123,23 @@ class Runner:
                     state.reset_for_retry()
 
         approved = accounts if state.critic_status == "PASS" else []
-        for account, source in zip(approved, rows):
+        visible = approved
+        if not approved and len(rows) == 1:
+            # Keep a fully matched directory fact distinct from outreach approval.
+            source = rows[0]
+            terms = set(store.analyze(query))
+            exact = query.lstrip("$").upper() == source["ticker"]
+            if exact or (terms and terms.issubset(store.analyze(" ".join(source.values())))):
+                verified = render(source, campaign.explain(source))
+                check(verified, source)
+                verified.pop("recommended_angle")
+                verified["citations"].pop("recommended_angle")
+                visible = [verified]
+        for account, source in zip(visible, rows):
             account["match_reasons"] = store.match_reasons(query, source)
         strategy = outreach(approved)
-        done("gtm_strategy", "Prepared cited outreach", strategy)
-        result = dict(plan=plan, results=approved, signals=[], gtm_strategy=strategy,
+        done("gtm_strategy", "Prepared cited outreach" if approved else "Outreach withheld", strategy)
+        result = dict(plan=plan, results=visible, directory_only=bool(visible and not approved), signals=[], gtm_strategy=strategy,
                       critic_status=state.critic_status, confidence=0.4 if approved else 0.0,
                       reasoning_trace=state.reasoning_trace, errors=state.errors,
                       retry_count=state.retry_count, llm_agents=sorted(llm_agents))

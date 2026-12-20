@@ -35,7 +35,7 @@ Dataset license — [datasets/s-and-p-500-companies](https://github.com/datasets
 
 The [snapshot](backend/data/companies.csv) is a copy of [S&P 500 constituents](https://github.com/datasets/s-and-p-500-companies) from CSV blob `a0c50c9cf956e999dd69ac810e25e435ccdfa9e9`. It covers 503 listed securities, including multiple share classes. It contains no headcount history, funding, hiring activity or intent. Headquarters describe locations, not sales territory. The sample does not represent all companies.
 
-The public API isolates Gmail and Drive by excluding private connectors altogether. It does not merge historical user results, mock Apollo or Explorium attributes, or raw external instructions. Legacy agents remain available for offline comparison. Generated text uses restricted templates. Each rationale, angle and headquarters statement must match the source ticker, field, quote and template before the critic sees it. A failed review yields no approved accounts. Fixed confidence 0.4 denotes sparse data and is not calibrated.
+The public API isolates Gmail and Drive by excluding private connectors altogether. It does not merge historical user results, mock Apollo or Explorium attributes, or raw external instructions. Legacy agents remain available for offline comparison. Generated text uses restricted templates. Each rationale, angle and headquarters statement must match the source ticker, field, quote and template before the critic sees it. A failed review withholds outreach. If a single record matches every indexed query term or the exact ticker, verified directory fields remain visible with a notice. Fixed confidence 0.4 denotes sparse data and is not calibrated.
 
 ## Private search (local CLI only)
 
@@ -87,3 +87,20 @@ The legacy 20-company test returned 100% precision at 1 but retried all 40 relev
 Both checked text fields were supported on 40 clean records (0/80 errors). Adding a false funding claim to one field per record yielded 40/80 unsupported fields with validation off. With validation on, all 40 altered records were rejected, so zero false claims escaped and no altered records survived. This measures rejection of synthetic errors, not an observed LLM hallucination rate.
 
 Five-fold stratified out-of-fold ROC AUC was 1.00 for the learned score and 0.50 for the old weights. The labels closely track the same industry words the model uses, and the old score has no usable intent, funding or employee inputs here. This comparison cannot establish generalization to real deals. Validate on separately collected account outcomes before using this as a revenue forecast.
+
+## Live Groq evaluation
+
+[Measured deployment 23babb1](https://github.com/Muheet-Mehraj/gtm-intelligence/commit/23babb1cb66db328184cfe03bf460ca3450acfab) ran 40 uncached requests with Groq's `openai/gpt-oss-20b`. See [per-query latency, usage, filters and verdicts](evaluation/results/groq.jsonl) and [summary](evaluation/results/groq-summary.json). This run predates the directory-only display for unapproved outreach.
+
+| First-attempt diagnostic | Observed result |
+|---|---:|
+| Planner keyword replay, correct first ticker | 35/39 (89.7%) |
+| Planner retained a query term with global or US region | 37/39 (94.9%) |
+| Critic matched the expected verdict | 13/37 (35.1%) |
+| End-to-end first ticker after retries | 28/40 (70%) |
+
+The planner has no manually labeled filter set. Keyword replay searches its proposed keywords and checks the first ticker against the label. This is a proxy for plan quality. Production retrieval runs concurrently on the original query. One first-attempt plan used fallback. Only genuine first-attempt model verdicts count toward critic accuracy. The label requires PASS if the target occurs anywhere in the candidate batch and RETRY otherwise. Among 36 positive batches the model passed 12, retried 21 and failed 3. It retried the only negative batch. That single negative cannot establish a reliable false-accept rate. Three cases lacked a verified first-attempt model verdict, including two empty candidate lists.
+
+Median server latency was 16.69 seconds, with a 63.22-second maximum on the first run. Rate-limit waits and retries are included. The app reported 77,229 tokens across 40 runs, with a median of 2,121. Usage is reported by the app and can exclude unsuccessful or unparsed calls. These timings reflect the tested deployment and quota.
+
+Recompute the summary offline with `python -m evaluation.report evaluation/results/groq.jsonl`. To run a new metered pass against the deployed app use `python -m evaluation.live > runs.jsonl`. The server reads `GROQ_API_KEY`. Set `GROQ_MODEL` to pin a model, or allow automatic selection from supported models advertised by the account. Cache hits and heuristic fallbacks are excluded from model accuracy.

@@ -93,3 +93,22 @@ def test_relevance_threshold(tmp_path):
             assert [r["ticker"] for r in store.search(query, method=method)] == [ticker]
         assert not store.search("nonexistent xyzzy software", method=method)
         assert len(store.search("semiconductors", method=method)) > 1
+
+
+def test_rejected_outreach_keeps_only_a_verified_match(tmp_path, monkeypatch):
+    from backend.agents.critic import CriticAgent
+
+    def retry(self, state):
+        state.set_critic("RETRY", "No outreach")
+        return state
+
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.setenv("GTM_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(CriticAgent, "__call__", retry)
+    result = Runner().run("Seattle broadline")
+    assert result["directory_only"] and result["critic_status"] == "RETRY"
+    assert [r["ticker"] for r in result["results"]] == ["AMZN"]
+    assert not any(result["gtm_strategy"].values())
+    assert "recommended_angle" not in result["results"][0]
+    assert "recommended_angle" not in result["results"][0]["citations"]
+    assert not Runner().run("Microsoft nonexistentword")["results"]
