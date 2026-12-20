@@ -2,6 +2,20 @@
 
 Search a frozen public-company directory by name, headquarters, sector or sub-industry. Results include a suggested outreach question, source citations and an explained campaign-fit score. Try **Microsoft software** or **Seattle restaurants**.
 
+## 🌐 Live Demo
+
+[Open GTM Intelligence](https://gtm-intelligence.onrender.com) · [API docs](https://gtm-intelligence.onrender.com/docs)
+
+The WebSocket endpoint is `wss://gtm-intelligence.onrender.com/ws/run`. Allow 30–50 seconds for a Render cold start before retrying.
+
+## Architecture
+
+The current HTTP and WebSocket routes share one runner. Planning and public-company search run concurrently. Each candidate receives a campaign-fit explanation and source citations. The critic reviews verified outputs before the client displays outreach suggestions.
+
+The diagram below documents the [original demo at v1-demo](https://github.com/Muheet-Mehraj/gtm-intelligence/tree/v1-demo). To recover that version in a separate directory, run `git fetch --tags` followed by `git worktree add --detach ../gtm-v1 v1-demo`. Its mock data and Gmail/Drive paths are historical. The current demo uses the same public snapshot as the benchmark corpus.
+
+![Original GTM Intelligence architecture](./docs/architecture.png)
+
 ## Run locally
 
 Use Python 3.11 and Node 22. Run the backend from the repository root.

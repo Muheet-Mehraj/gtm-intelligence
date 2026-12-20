@@ -1,0 +1,31 @@
+name: Verify demo
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install playwright==1.51.0 && playwright install chromium
+      - name: Live site
+        if: github.event_name == 'workflow_dispatch'
+        run: python tests/browser_smoke.py https://gtm-intelligence.onrender.com
+      - run: pip install -r backend/requirements.txt
+      - run: npm ci && npm run build
+        working-directory: frontend
+      - name: Local app
+        run: |
+          python -m uvicorn backend.api.main:app --port 8000 &
+          trap 'kill $!' EXIT
+          curl -fsS --retry-connrefused --retry 6 http://127.0.0.1:8000/ -o /dev/null
+          python tests/browser_smoke.py http://127.0.0.1:8000
