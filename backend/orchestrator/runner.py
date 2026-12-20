@@ -11,7 +11,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 
 from backend.agents.critic import CriticAgent
-from backend.agents.planner import GROQ_MODEL, PlannerAgent
+from backend.agents.planner import PlannerAgent
 from backend.grounding import Company, Plan, check, render
 from backend.memory.short_term import SessionMemory
 from backend.memory.vector_store import DATA, VectorStore, companies
@@ -46,7 +46,7 @@ def resources(directory):
         Company.model_validate(row)
     store = VectorStore(rows, directory)
     campaign = Campaign(rows)
-    version = "public-v4" + GROQ_MODEL + store.version + hashlib.sha256((DATA / "fit.csv").read_bytes()).hexdigest()
+    version = "public-v5" + os.getenv("GROQ_MODEL", "auto") + store.version + hashlib.sha256((DATA / "fit.csv").read_bytes()).hexdigest()
     return store, campaign, SessionMemory(directory, version + str(bool(os.getenv("GROQ_API_KEY"))))
 
 

@@ -1,0 +1,60 @@
+{
+  "legacy_fixture": {
+    "queries": 40,
+    "precision@1": 1.0,
+    "recall@1": 1.0,
+    "retry_on_relevant": 1.0,
+    "pass_on_irrelevant": 0.0,
+    "unexpected_signal_rate": 0.0,
+    "misses": []
+  },
+  "public": {
+    "accounts": 503,
+    "ranking": {
+      "keyword": {
+        "recall@1": 0.9,
+        "recall@5": 0.975,
+        "returned": 69,
+        "precision_returned": 0.5652173913043478,
+        "precision@5": 0.195
+      },
+      "semantic": {
+        "recall@1": 0.55,
+        "recall@5": 0.975,
+        "returned": 200,
+        "precision_returned": 0.195,
+        "precision@5": 0.195
+      },
+      "hybrid": {
+        "recall@1": 0.9,
+        "recall@5": 0.975,
+        "returned": 69,
+        "precision_returned": 0.5652173913043478,
+        "precision@5": 0.195
+      },
+      "original": {
+        "recall@1": 0.875,
+        "recall@5": 0.975
+      }
+    },
+    "cv": {
+      "n": 59,
+      "positives": 30,
+      "folds": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "oof_auc": 1.0,
+      "hand_auc": 0.5
+    },
+    "false_pass": 0.0,
+    "false_retry": 0.0,
+    "clean_unsupported": 0.0,
+    "injected_off": 0.5,
+    "injected_on": 0.0,
+    "rejected_records": 40
+  }
+}
